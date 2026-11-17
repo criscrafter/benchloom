@@ -8,8 +8,8 @@ Each device type says whether it was tried on a real instrument: **Tried on
 hardware** in the Add device dialog and the plugin manager, the `tested` line of
 its `plugin.toml`, and `benchloom describe`. Tried: the KP184, Chroma 6404,
 DT-4000ZC; partly (one model of a family, or without options): the FY6900,
-DSO5102P, 53131A, 5384A, 5334B, 6645A and the 34970A mainframe without cards. **Not tried
-yet:** the 6655A, 3478A, 3458A, 34420A, Fluke 8508A and Wavetek 1281 and 4950.
+DSO5102P, 53131A, 5384A, 5334B, 6655A, 6645A, 6634A and the 34970A mainframe without cards. **Not tried
+yet:** the 3478A, 3458A, 34420A, Fluke 8508A and Wavetek 1281 and 4950.
 Those are written from the manuals listed for each instrument and tested against
 their simulators; expect small fixes on first contact.
 
@@ -151,7 +151,11 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
   keeps whatever the last program set, and a too short one makes slow
   measurements time out. A Prologix allows up to 3 s, an AR488 up to 32 s.
 - **Ratings:** programmable to 122.85 V and 4.095 A; over-voltage protection to
-  132 V (from Table 3-1 of the programming guide).
+  132 V (Table 3-1 of the programming guide; the same in Table 2-3 of the
+  service manual). After `*RST` the current limit is 0.016 A.
+- **Simulator:** a 6655A feeding a 50 Ω resistor.
+- **Find devices** recognizes it by its `*IDN?` reply (any 6651A to 6655A),
+  once the supply is set to SCPI.
 - **Commands:**
     - Output: `set_voltage`, `set_current`, `get_voltage_setting`,
       `get_current_setting` (programmed values, not measurements), `set_output`,
@@ -200,13 +204,30 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
   driver then asks `ID?` and says so. Send `SYST:LANG TMSL` once to switch: the
   supply keeps the language at power-off and, on switching, recalls the state
   saved in location 0, output on or off included.
-- **Source:** Agilent programming guide for the 664xA, 665xA, 667xA, 668xA and
-  669xA supplies (part no. 5964-8269). The other 665xA models work with the same
-  driver, but its limits are the 6655A's.
+- **Sources:** Keysight programming guide for the 664xA, 665xA, 667xA, 668xA and
+  669xA supplies (part no. 5964-8269) and the Keysight service manual for the
+  654xA, 655xA, 664xA and 665xA supplies. The other 665xA models work with the
+  same driver, but its limits are the 6655A's.
 - **Uncertain:** the guide's text says pin 3 of the digital port becomes an
   input when it is "programmed high", the chart the opposite (bit 2 = 0 is
   input); the driver follows the chart. The guide also says `*RCL` takes 0 to 3,
-  and `*SAV` 0 to 4 on the 664xA, 665xA and 667xA; a 6645A recalled location 4.
+  and `*SAV` 0 to 4 on the 664xA, 665xA and 667xA; a 6645A and a 6655A recalled
+  location 4.
+- **Tried on hardware:** a 6655A (firmware fA.02.02 sA.01.06 pA.02.01, no
+  options) through an AR488, at up to 10 V into a KP184 load: CV, CC at the
+  current limit, the over-voltage and over-current trips, clearing them and the
+  latched faults, triggered changes (single, continuous, abort), the protection
+  delay, saving and recalling location 4, display text and display off,
+  self-test, the relay commands refused without the option, reading the digital
+  port, and the output switched off when the test ends. Not tried: the relay
+  with the option, writing the digital port, the other 665xA models.
+- **Seen on the bench:** the 6655A came set to the compatibility language and
+  answered `ID?` with `ID HP6655A`; after `SYST:LANG TMSL` it answered `*IDN?`.
+  `VOLT? MAX`, `CURR? MAX`, `VOLT:PROT? MAX` and `OUTP:PROT:DEL? MAX` gave
+  122.85 V, 4.095 A, 132 V and 32.767 s, as in the manuals. Once, on the first
+  trigger after the switch to SCPI, `is_waiting_for_trigger` still said true
+  after a single trigger (the level was applied); in 14 tries since, with the
+  output off and on, it said false at once.
 
 ## HP 6645A power supply (`hp.6645a`)
 
@@ -238,6 +259,65 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
 - **Seen on the bench:** a 6645A set to the compatibility language answered
   `ID?` with `ID HP6645A`. The manual names `ID?` (Table B-1) but not its
   reply.
+
+## HP 6634A power supply (`hp.6634a`)
+
+- **Connection:** GPIB, as for the 6655A above (`prologix://COM17/1` for an AR488
+  on COM17, GPIB address 1). The address is set with the front panel `ADDR` key;
+  the factory sets 5.
+- **Command set:** the supply's own HP-IB commands (`VSET`, `VOUT?`, `STS?` …),
+  not SCPI; it does not answer `*IDN?`. When it connects, the driver reads the
+  error register once (an old error there swallowed the first reply on the
+  bench) and checks that `ID?` answers `HP6634A`.
+- **Ratings:** 0 to 102.38 V, 0.004 to 1.0238 A (lower values give 0.004 A,
+  without an error), over-voltage protection 0 to 110 V (Table 6-2). Two
+  quadrants: it also sinks current; the sink limit follows the current setting,
+  about 50 mA beyond it, and cannot be set on its own.
+- **Commands:**
+    - Output: `set_voltage`, `set_current`, `set_output`, `reset` (`CLR`: the
+      power-on state, with the output on at 0 V).
+    - Protection: `set_ovp` (fires a crowbar across the output), `set_ocp`
+      (trips on a change from CV to CC), `clear_protection` (`RST`),
+      `set_delay` (reprogramming delay, 0 to 32.767 s in 4 ms steps; 8 ms in
+      FAST, 80 ms in NORMAL at power-on).
+    - Measurements and status: `measure_voltage`, `measure_current` (negative
+      when sinking), `measure_power`, `get_mode` (CV, CC, -CC, UNREGULATED or
+      OFF), `get_faults`, `get_latched_faults` (accumulated status, `ASTS?`),
+      `get_status` (every bit, e.g. `CV, FAST`), `get_speed_mode` (FAST or
+      NORMAL: the rear-panel switch), `set_fault_mask` and `get_fault_register`
+      (`UNMASK`, `FAULT?`; the mask is a sum of the weights of Table 6-4: 1 CV,
+      2 +CC, 4 unregulated, 8 over-voltage, 16 over-temperature, 64
+      over-current, 128 error, 256 remote inhibit, 512 -CC).
+    - Instrument: `idn` (`ID?`), `get_firmware` (`ROM?`), `self_test` (names the
+      failure from Table 6-7), `get_error` (code, cleared by reading),
+      `set_display`, `write` and `query` for raw commands.
+- **Not readable:** the supply has no query for the programmed voltage, current,
+  OVP or output state; `get_mode` and `get_status` show what the output does.
+- **Error checking:** after each setting the driver asks `ERR?` and names the
+  error from Table 6-6. Turn this off with `check_errors = false`.
+- **Output at power-on:** the supply switches its output on at power-on and
+  after `CLR`, at 0 V. When a test ends the driver switches it off unless
+  `leave_output_on = true`.
+- **Not included:** service requests (`SRQ`, `PON`): Benchloom does not receive
+  them, and `PON` writes non-volatile memory, once per power-on. Calibration
+  (`CMODE`, `CDATA`, `CSAVE`, appendix A), on purpose: wrong constants spoil the
+  supply's calibration. Calibrate it as the manual describes, with `write` and
+  `query` if need be.
+- **Find devices** shows the supply's address but not its model: it asks
+  `*IDN?`, which the 6634A does not know.
+- **Tried on hardware:** a 6634A (firmware B01 B01, rear switch on FAST)
+  through an AR488, at 10 V into a KP184 load: CV, CC at the current limit, the
+  over-voltage crowbar and the over-current trip with clearing, latched status
+  and the fault register with a mask, the delay, display off, self-test, and
+  the output switched off when the test ends. Not tried: sinking current, the
+  6632A and 6633A.
+- **Seen on the bench:** replies are numbers padded with spaces (`   0.01`,
+  `  1025 `), as Table 6-1 describes. Leaving calibration mode (`CMODE 0`)
+  switched the output on, even after `OUT 0` in calibration mode; the manual
+  does not say so. Mind this when calibrating with raw commands.
+- **Source:** HP operating manual for the 6632A, 6633A and 6634A (part no.
+  5957-6360, May 1992 revision; the February 1987 printing and its change sheet
+  of 3/23/88 agree with it).
 
 ## HP 3478A multimeter (`hp.3478a`)
 

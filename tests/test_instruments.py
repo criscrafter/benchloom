@@ -206,7 +206,8 @@ def test_kp184_setpoints_are_range_checked():
 # --- HP 6655A --------------------------------------------------------------------------
 def test_6655a_cv_and_cc():
     psu, sim = open_sim("hp.6655a")
-    assert psu.idn().startswith("Hewlett-Packard,6655A")
+    assert psu.idn().startswith("HEWLETT-PACKARD,6655A")
+    assert sim.amps == pytest.approx(0.016)  # *RST current (Table 3-1)
     psu.set_voltage(10)
     psu.set_current(1)
     assert psu.get_mode() == "OFF"
@@ -249,6 +250,58 @@ def test_6655a_close_switches_output_off():
     psu.set_output(True)
     psu.close()
     assert sim.output is False
+
+
+def test_6655a_limits():
+    # Table 3-1 of the programming guide, Table 2-3 of the service manual
+    psu, sim = open_sim("hp.6655a")
+    psu.set_current(4.0)  # above the 6645A's 1.535 A
+    psu.set_triggered_current(4.0)
+    psu.set_voltage(122.85)
+    psu.set_ovp(132)
+    for name, value, limit in (("set_current", 4.1, "4.095 A"),
+                               ("set_triggered_current", 4.1, "4.095 A"),
+                               ("set_voltage", 123, "122.85 V"),
+                               ("set_triggered_voltage", 123, "122.85 V"),
+                               ("set_ovp", 133, "132 V"),
+                               ("set_protection_delay", 33, "32.767 s")):
+        with pytest.raises(CommandError, match=f"above the maximum of {limit}"):
+            psu.call(name, value)
+
+
+def test_6655a_newer_commands_work_on_its_simulator():
+    psu, sim = open_sim("hp.6655a")
+    psu.set_voltage(10)
+    psu.set_current(1)
+    psu.set_output(True)
+    psu.set_triggered_voltage(20)
+    psu.arm_trigger()
+    psu.trigger()
+    assert psu.get_voltage_setting() == pytest.approx(20)
+    psu.save_state(4)
+    psu.set_voltage(1)
+    psu.recall_state(4)
+    assert psu.get_voltage_setting() == pytest.approx(20)
+    psu.set_ovp(15)  # trips at 20 V
+    psu.set_ovp(30)
+    psu.clear_protection()
+    assert psu.get_latched_faults() == "over-voltage"
+    psu.display_text("6655A")
+    assert sim.display_text == "6655A"
+    psu.wait_settled()
+
+
+def test_6655a_checks_the_model_and_is_found_by_its_idn():
+    from benchloom.discovery import match_idn
+    from benchloom_plugin_hp.hp6645a import HP6645ASim
+    from benchloom_plugin_hp.hp6655a import HP6655A
+
+    with pytest.raises(CommandError, match="not as a 665xA supply"):
+        HP6655A(HP6645ASim()).connect()
+    found = match_idn("HEWLETT-PACKARD,6655A,0,fA.02.02sA.01.06pA.02.01", REGISTRY)
+    assert [m.device_id for m in found] == ["hp.6655a"]
+    found = match_idn("HEWLETT-PACKARD,6645A,0,fA.02.02sA.01.06pA.02.01", REGISTRY)
+    assert [m.device_id for m in found] == ["hp.6645a"]
 
 
 # --- HP 6645A --------------------------------------------------------------------------
@@ -368,6 +421,91 @@ def test_6645a_relay_and_digital_port():
     assert psu.get_digital_port() == 5
     with pytest.raises(CommandError, match="above the maximum"):
         psu.call("set_digital_port", 8)
+
+
+# --- HP 6634A --------------------------------------------------------------------------
+def test_6634a_cv_cc_and_status():
+    psu, sim = open_sim("hp.6634a")
+    assert psu.idn() == "HP6634A" and psu.get_firmware() == "B01 B01"
+    assert psu.get_mode() == "CV"  # on at power-on, 0 V
+    assert psu.get_speed_mode() == "FAST"
+    psu.set_voltage(10)
+    psu.set_current(0.5)
+    assert psu.measure_voltage() == pytest.approx(10)
+    assert psu.measure_current() == pytest.approx(0.1)  # 10 V into 100 Ω
+    assert psu.measure_power() == pytest.approx(1.0)
+    psu.set_current(0.05)
+    assert psu.get_mode() == "CC" and psu.measure_voltage() == pytest.approx(5)
+    assert psu.get_status() == "+CC, FAST"
+    psu.set_current(0)  # below the minimum: the supply takes 0.004 A (Table 6-2)
+    assert sim.amps == pytest.approx(0.004)
+    psu.set_output(False)
+    assert psu.get_mode() == "OFF" and psu.measure_voltage() == 0
+    with pytest.raises(CommandError, match="above the maximum of 1.0238 A"):
+        psu.call("set_current", 1.1)
+    assert psu.self_test() == "passed"
+    psu.set_display(False)
+    psu.set_delay(0.1)
+    assert sim.display is False and sim.delay == pytest.approx(0.1)
+
+
+def test_6634a_protection_and_faults():
+    psu, sim = open_sim("hp.6634a")
+    psu.set_voltage(20)
+    psu.set_current(1)
+    psu.set_fault_mask(8 + 64)  # over-voltage and over-current
+    psu.get_latched_faults()
+    psu.set_ovp(15)
+    assert psu.get_faults() == "over-voltage" and psu.measure_voltage() == 0
+    psu.set_ovp(30)
+    psu.clear_protection()
+    assert psu.get_faults() == "" and psu.measure_voltage() == pytest.approx(20)
+    assert psu.get_latched_faults() == "over-voltage"
+    assert psu.get_fault_register() == "over-voltage"
+    assert psu.get_fault_register() == ""  # reading cleared it
+    psu.set_ocp(True)
+    psu.set_current(0.1)  # 20 V into 100 Ω needs 0.2 A: CC, OCP trips
+    assert psu.get_faults() == "over-current"
+    psu.reset()  # CLR: power-on state
+    assert psu.get_faults() == "" and sim.output and sim.volts == 0
+
+
+def test_6634a_errors_fail_the_command():
+    psu, sim = open_sim("hp.6634a")
+    with pytest.raises(CommandError, match=r"error 11 \(unrecognized header\)"):
+        psu._send("VOLT 5")
+    psu.write("VSET 500")  # raw: not checked, the error stays
+    assert psu.get_error() == 41 and psu.get_error() == 0
+    psu, sim = open_sim("hp.6634a", check_errors=False)
+    psu._send("VOLT 5")  # not checked
+
+
+def test_6634a_connect_clears_an_old_error_and_checks_the_model():
+    from benchloom_plugin_hp.hp6634a import HP6634A, HP6634ASim
+
+    sim = HP6634ASim()
+    sim.error = 8  # as found on the bench
+    psu = HP6634A(sim)
+    psu.connect()
+    psu.set_voltage(1)  # not failed by the old error
+
+    class Other(HP6634ASim):
+        def handle(self, line):
+            return "HP6632A" if line.strip() == "ID?" else super().handle(line)
+
+    with pytest.raises(CommandError, match="not 'HP6634A'"):
+        HP6634A(Other()).connect()
+
+
+def test_6634a_close_switches_the_output_off_and_has_no_calibration():
+    psu, sim = open_sim("hp.6634a")
+    assert not any(name.startswith(("set_calibration", "calibrate", "save_calibration",
+                                    "send_calibration")) for name in psu.commands())
+    psu.close()
+    assert sim.output is False
+    psu, sim = open_sim("hp.6634a", leave_output_on=True)
+    psu.close()
+    assert sim.output is True
 
 
 def test_664x_665x_check_the_model_when_connecting():

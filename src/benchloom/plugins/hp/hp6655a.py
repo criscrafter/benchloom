@@ -4,7 +4,9 @@
 
 Commands and limits are from the Agilent programming guide for the 664xA, 665xA,
 667xA, 668xA and 669xA supplies (part no. 5964-8269); page numbers below are the
-guide's. The 6645A driver (hp6645a.py) is this one with the 6645A's limits.
+guide's. The limits are also in Table 2-3 of the Keysight service manual for the
+654xA, 655xA, 664xA and 665xA supplies. The 6645A driver (hp6645a.py) is this one
+with the 6645A's limits.
 Calibration is not included: the guide leaves it to appendix A of the Operating Guide.
 """
 
@@ -270,7 +272,7 @@ class HP6655A(ScpiDevice):
 class HP6655ASim(ScpiSimulator):
     """A 6655A feeding a 50 Ω resistor."""
 
-    identity = "Hewlett-Packard,6655A,0,A.00.01"
+    identity = "HEWLETT-PACKARD,6655A,0,fA.02.02sA.01.06pA.02.01"  # as on the bench
     LOAD_OHMS = 50.0
     MAX_VOLTS, MAX_AMPS, MAX_OVP = MAX_VOLTS, MAX_AMPS, MAX_OVP
     RST_AMPS = 0.016  # Table 3-1
