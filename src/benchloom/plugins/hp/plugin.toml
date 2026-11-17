@@ -5,89 +5,59 @@ version = "0.2.0"
 description = "Hewlett-Packard and Agilent instruments."
 manufacturer = "HP"
 
+# The 664xA and 665xA supplies: one driver, the limits per model (MODELS in hp6655a.py)
 [[device]]
-id = "6655a"
-name = "HP 6655A power supply"
-description = """120 V / 4 A / 500 W single-output DC supply with GPIB and SCPI: \
-voltage, current limit, over-voltage and over-current protection, protection delay, \
-measurements, CV/CC mode and faults (also latched ones), triggered changes, stored \
-states, display text, the output relay option and the digital port. Works with the \
-other 665xA models too, within their own ratings. The supply must be set to the SCPI \
-language, not the compatibility language. Switches the output off when a test ends \
-unless `leave_output_on = true`."""
-tested = "partly: a 6655A (firmware fA.02.02 sA.01.06 pA.02.01, no options) through an AR488, with a KP184 load; not the relay option, writing the digital port or the other 665xA"
 driver = "hp6655a:HP6655A"
 simulator = "hp6655a:HP6655ASim"
 transports = ["usbtmc", "prologix", "visa", "sim"]
 default_name = "psu"
 category = "psu"
+description = """{rating} single-output DC supply with GPIB and SCPI: voltage, current limit, over-voltage and over-current protection, protection delay, measurements, CV/CC mode and faults (also latched ones), triggered changes, stored states, display text, the output relay option and the digital port. Works with the other {series} models too, within their own ratings. The supply must be set to the SCPI language, not the compatibility language. Switches the output off when a test ends unless `leave_output_on = true`."""
+
+[[device.setting]]
+name = "leave_output_on"
+label = "Leave the output on after a test"
+type = "bool"
+default = false
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Asks the instrument for errors after each setting; turn off only if it is too slow."
+
+[[device.model]]
+id = "6655a"
+model = "6655A"
+name = "HP 6655A power supply"
+rating = "120 V / 4 A / 500 W"
+series = "665xA"
+tested = "partly: a 6655A (firmware fA.02.02 sA.01.06 pA.02.01, no options) through an AR488, with a KP184 load; not the relay option, writing the digital port or the other 665xA"
 
 # "Find devices": the model in its *IDN? reply, e.g. HEWLETT-PACKARD,6655A,0,fA.02.02...
-[device.discovery]
+[device.model.discovery]
 idn = ',665[1-5]A,'
 
-[[device.setting]]
-name = "leave_output_on"
-label = "Leave the output on after a test"
-type = "bool"
-default = false
-
-[[device.setting]]
-name = "check_errors"
-label = "Check for errors after each setting"
-type = "bool"
-default = true
-help = "Asks the instrument for errors after each setting; turn off only if it is too slow."
-
-[[device]]
+[[device.model]]
 id = "6645a"
+model = "6645A"
 name = "HP 6645A power supply"
-description = """120 V / 1.5 A / 200 W single-output DC supply with GPIB and SCPI: \
-voltage, current limit, over-voltage and over-current protection, protection delay, \
-measurements, CV/CC mode and faults (also latched ones), triggered changes, stored \
-states, display text, the output relay option and the digital port. Works with the \
-other 664xA models too, within their own ratings. The supply must be set to the SCPI \
-language, not the compatibility language. Switches the output off when a test ends \
-unless `leave_output_on = true`."""
+rating = "120 V / 1.5 A / 200 W"
+series = "664xA"
 tested = "partly: a 6645A (firmware fA.02.02 sA.01.06 pA.02.01, no options) through an AR488, with a KP184 load; not the relay option, writing the digital port or the other 664xA"
-driver = "hp6645a:HP6645A"
-simulator = "hp6645a:HP6645ASim"
-transports = ["usbtmc", "prologix", "visa", "sim"]
-default_name = "psu"
-category = "psu"
 
-# "Find devices": the model in its *IDN? reply, e.g. HEWLETT-PACKARD,6645A,0,fA.02.02...
-[device.discovery]
+[device.model.discovery]
 idn = ',664[1-5]A,'
 
-[[device.setting]]
-name = "leave_output_on"
-label = "Leave the output on after a test"
-type = "bool"
-default = false
-
-[[device.setting]]
-name = "check_errors"
-label = "Check for errors after each setting"
-type = "bool"
-default = true
-help = "Asks the instrument for errors after each setting; turn off only if it is too slow."
-
+# The 6632A, 6633A and 6634A: one driver, the ranges per model (MODELS in hp6634a.py)
 [[device]]
-id = "6634a"
-name = "HP 6634A power supply"
-description = """100 V / 1 A two-quadrant DC supply (it also sinks current) with HP-IB \
-and its own pre-SCPI commands: voltage, current limit, over-voltage and over-current \
-protection, reprogramming delay, measurements, CV/CC/-CC mode, status, latched and \
-masked faults, display on/off and self-test (no calibration). Switches the output off when \
-a test ends unless `leave_output_on = true`; note that the supply itself switches its \
-output on at power-on."""
-tested = "partly: a 6634A (firmware B01 B01) through an AR488, with a KP184 load; not sinking current, or the 6632A and 6633A"
 driver = "hp6634a:HP6634A"
 simulator = "hp6634a:HP6634ASim"
 transports = ["prologix", "usbtmc", "visa", "sim"]
 default_name = "psu"
 category = "psu"
+description = """{rating} two-quadrant DC supply (it also sinks current) with HP-IB and its own pre-SCPI commands: voltage, current limit, over-voltage and over-current protection, reprogramming delay, measurements, CV/CC/-CC mode, status, latched and masked faults, display on/off and self-test (no calibration). Switches the output off when a test ends unless `leave_output_on = true`; note that the supply itself switches its output on at power-on."""
 
 [[device.setting]]
 name = "leave_output_on"
@@ -101,6 +71,27 @@ label = "Check for errors after each setting"
 type = "bool"
 default = true
 help = "Asks the supply for its error register (ERR?) after each setting; turn off only if it is too slow."
+
+[[device.model]]
+id = "6634a"
+model = "6634A"
+name = "HP 6634A power supply"
+rating = "100 V / 1 A"
+tested = "partly: a 6634A (firmware B01 B01) through an AR488, with a KP184 load; not sinking current"
+
+[[device.model]]
+id = "6633a"
+model = "6633A"
+name = "HP 6633A power supply"
+rating = "50 V / 2 A"
+tested = "partly: the 6634A's driver (tested on a 6634A) with the 6633A's ranges from the manual; not tried on a 6633A"
+
+[[device.model]]
+id = "6632a"
+model = "6632A"
+name = "HP 6632A power supply"
+rating = "20 V / 5 A"
+tested = "partly: the 6634A's driver (tested on a 6634A) with the 6632A's ranges from the manual; not tried on a 6632A"
 
 [[device]]
 id = "3478a"

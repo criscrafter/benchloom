@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Friedrich-Christer Rosenthal
 """Benchloom: open lab automation."""
 
-from .plugin import CommandError, Device, Param, command
+from .plugin import CommandError, Device, Param, command, model_variant
 from .scpi import ScpiDevice
 from .transports import RawSimTransport, SimTransport, Transport
 
@@ -40,4 +40,5 @@ __all__ = [
     "SimTransport",
     "Transport",
     "command",
+    "model_variant",
 ]

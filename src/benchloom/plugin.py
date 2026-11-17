@@ -82,11 +82,15 @@ class PluginError(Exception):
 
 @dataclass(frozen=True)
 class Param:
-    """Extra metadata for one command parameter."""
+    """Extra metadata for one command parameter.
+
+    ``min`` and ``max`` may name a field of the driver's model ratings instead of
+    giving a number, e.g. ``max="max_volts"``: see :attr:`Device.MODELS`.
+    """
 
     unit: str = ""
-    min: float | None = None
-    max: float | None = None
+    min: float | str | None = None
+    max: float | str | None = None
     choices: tuple | None = None
     doc: str = ""
 
@@ -141,7 +145,34 @@ def _type_name(hint: Any) -> str:
         return "any"
 
 
-def _describe(name: str, fn) -> CommandInfo:
+def _rating(cls: type, value: Any, where: str) -> Any:
+    """A Param limit: a number as it is, or the named field of the class's model."""
+    if not isinstance(value, str):
+        return value
+    ratings = model_ratings(cls)
+    if ratings is None:
+        raise PluginError(f"{cls.__name__}.{where}: the limit {value!r} names a model "
+                          "rating, but the class has no model")
+    try:
+        return ratings[value] if isinstance(ratings, dict) else getattr(ratings, value)
+    except (KeyError, AttributeError):
+        raise PluginError(f"{cls.__name__}.{where}: model {cls.model!r} has no rating "
+                          f"{value!r}") from None
+
+
+def _model_doc(cls: type, doc: str) -> str:
+    """Fill ``{field}`` in a command's text from the class's model ratings."""
+    ratings = model_ratings(cls)
+    if ratings is None or "{" not in doc:
+        return doc
+    fields = dict(ratings) if isinstance(ratings, dict) else vars(ratings)
+    try:
+        return doc.format_map({"model": cls.model, **fields})
+    except (KeyError, ValueError, IndexError):
+        return doc  # braces that are not fields: leave the text as it is
+
+
+def _describe(cls: type, name: str, fn) -> CommandInfo:
     meta = fn.__benchloom_command__
     try:
         hints = typing.get_type_hints(fn)
@@ -162,15 +193,15 @@ def _describe(name: str, fn) -> CommandInfo:
                 type=type_name,
                 items=items,
                 unit=extra.unit,
-                min=extra.min,
-                max=extra.max,
+                min=_rating(cls, extra.min, f"{name}({p.name}).min"),
+                max=_rating(cls, extra.max, f"{name}({p.name}).max"),
                 choices=tuple(extra.choices) if extra.choices else None,
                 doc=extra.doc,
                 required=required,
                 default=None if required else p.default,
             )
         )
-    doc = meta["doc"] or inspect.getdoc(fn) or ""
+    doc = _model_doc(cls, meta["doc"] or inspect.getdoc(fn) or "")
     returns = _type_name(hints["return"]) if "return" in hints else "any"
     return CommandInfo(name, doc, tuple(params), returns, meta["unit"])
 
@@ -212,12 +243,60 @@ def _coerce(cmd: str, p: ParamInfo, value: Any) -> Any:
     return value
 
 
+def model_ratings(cls: type) -> Any:
+    """The ratings of the model a driver or simulator class is for, or None."""
+    models = getattr(cls, "MODELS", None)
+    model = getattr(cls, "model", "")
+    return models.get(model) if models and model else None
+
+
+_VARIANTS: dict[tuple[type, str], type] = {}
+
+
+def model_variant(cls: type, model: str) -> type:
+    """``cls`` for one of its ``MODELS``: a subclass with ``model`` set.
+
+    The same class comes back for the same model, so its command metadata is
+    worked out once. Works for simulators too: any class with ``MODELS``.
+    """
+    if model == getattr(cls, "model", None):
+        return cls
+    models = getattr(cls, "MODELS", None) or {}
+    if model not in models:
+        known = ", ".join(models) or "none"
+        raise PluginError(f"{cls.__name__} has no model {model!r} (models: {known})")
+    key = (cls, model)
+    if key not in _VARIANTS:
+        name = cls.__name__ + "_" + re.sub(r"\W", "_", model)
+        _VARIANTS[key] = type(name, (cls,), {
+            "model": model, "__module__": cls.__module__,
+            "__qualname__": name, "__doc__": cls.__doc__})
+    return _VARIANTS[key]
+
+
 class Device:
     """Base class for device drivers.
 
     ``transport`` is an opened :class:`benchloom.transports.Transport`;
     ``settings`` holds the extra keys from the device's project entry.
+
+    One driver can serve several models that differ in their limits: ``MODELS``
+    maps a model name to its ratings (a dataclass or a dict), ``model`` names the
+    one in use, and ``@command`` limits and texts refer to the ratings by field
+    name (``Param(max="max_volts")``, ``"{max_volts:g} V"``). The plugin's
+    ``[[device.model]]`` entries pick the model; see :func:`model_variant`.
     """
+
+    MODELS: dict[str, Any] = {}
+    model: str = ""
+
+    @property
+    def ratings(self) -> Any:
+        """The ratings of this driver's model (see ``MODELS``)."""
+        ratings = model_ratings(type(self))
+        if ratings is None:
+            raise PluginError(f"{type(self).__name__} has no model")
+        return ratings
 
     def __init__(self, transport, settings: dict[str, Any] | None = None):
         self.transport = transport
@@ -247,7 +326,7 @@ class Device:
         cache = cls.__dict__.get("_benchloom_commands")
         if cache is None:
             cache = {
-                name: _describe(name, fn)
+                name: _describe(cls, name, fn)
                 for name, fn in inspect.getmembers(cls, inspect.isfunction)
                 if hasattr(fn, "__benchloom_command__")
             }
@@ -450,6 +529,7 @@ class DeviceSpec:
     manufacturer: str = ""
     tested: str = ""  # "yes", "partly" or "no", then ": details"; "" = not stated
     discovery: DiscoverySpec | None = None  # how "Find devices" recognizes it
+    model: str = ""  # a key of the driver's MODELS, from a [[device.model]] entry
 
     @property
     def tested_status(self) -> str:
@@ -479,11 +559,20 @@ class DeviceSpec:
         or its family when it is one of several names of one company."""
         return MANUFACTURER_FAMILIES.get(self.brand.casefold(), self.brand)
 
+    def _load(self, ref: str) -> type:
+        cls = self.plugin.load(ref)
+        if not self.model:
+            return cls
+        try:
+            return model_variant(cls, self.model)
+        except PluginError as exc:
+            raise PluginError(f"plugin '{self.plugin.id}': device '{self.id}': {exc}") from exc
+
     def load_driver(self) -> type[Device]:
-        return self.plugin.load(self.driver)
+        return self._load(self.driver)
 
     def load_simulator(self) -> type | None:
-        return self.plugin.load(self.simulator) if self.simulator else None
+        return self._load(self.simulator) if self.simulator else None
 
 
 def _setting(entry: dict) -> SettingSpec:
@@ -506,6 +595,37 @@ def _tested(dev: dict, manifest: Path) -> str:
     return text
 
 
+def _models(dev: dict, manifest: Path) -> list[dict]:
+    """A ``[[device]]`` entry as one device per ``[[device.model]]`` in it.
+
+    Each model is the device entry with the model's own keys on top (its ``id``,
+    ``name``, ``tested``, ``discovery``, ...; ``model`` names the driver's MODELS
+    key). ``{key}`` in the shared description is filled from the model's text keys.
+    Without models the entry is one device, as before.
+    """
+    models = dev.get("model")
+    if models is None:
+        return [dev]
+    if not isinstance(models, list) or not models:
+        raise PluginError(f"{manifest}: device '{dev.get('id', dev.get('driver'))}': "
+                          "model must be a list of [[device.model]] tables")
+    shared = {key: value for key, value in dev.items() if key != "model"}
+    devices = []
+    for model in models:
+        if "model" not in model:
+            raise KeyError("model")
+        merged = {**shared, **model}
+        texts = {key: value for key, value in model.items() if isinstance(value, str)}
+        if "description" not in model and "{" in merged.get("description", ""):
+            try:
+                merged["description"] = merged["description"].format_map(texts)
+            except (KeyError, ValueError, IndexError) as exc:
+                raise PluginError(f"{manifest}: device '{model.get('id')}': the "
+                                  f"description needs {exc} from [[device.model]]") from None
+        devices.append(merged)
+    return devices
+
+
 def read_manifest(folder: Path) -> PluginInfo:
     manifest = folder / "plugin.toml"
     try:
@@ -519,25 +639,27 @@ def read_manifest(folder: Path) -> PluginInfo:
             description=meta.get("description", ""),
             manufacturer=str(meta.get("manufacturer", "")).strip(),
         )
-        for dev in data.get("device", []):
-            info.devices.append(
-                DeviceSpec(
-                    id=f"{info.id}.{dev['id']}",
-                    name=dev.get("name", dev["id"]),
-                    plugin=info,
-                    driver=dev["driver"],
-                    simulator=dev.get("simulator"),
-                    transports=tuple(dev.get("transports", ())),
-                    description=dev.get("description", ""),
-                    default_name=dev.get("default_name", ""),
-                    settings=tuple(_setting(entry) for entry in dev.get("setting", ())),
-                    default_resource=dev.get("default_resource", ""),
-                    category=str(dev.get("category", "")).strip().lower(),
-                    manufacturer=str(dev.get("manufacturer", "")).strip(),
-                    tested=_tested(dev, manifest),
-                    discovery=_discovery(dev, manifest, dev.get("default_resource", "")),
+        for entry in data.get("device", []):
+            for dev in _models(entry, manifest):
+                info.devices.append(
+                    DeviceSpec(
+                        id=f"{info.id}.{dev['id']}",
+                        name=dev.get("name", dev["id"]),
+                        plugin=info,
+                        driver=dev["driver"],
+                        simulator=dev.get("simulator"),
+                        transports=tuple(dev.get("transports", ())),
+                        description=dev.get("description", ""),
+                        default_name=dev.get("default_name", ""),
+                        settings=tuple(_setting(s) for s in dev.get("setting", ())),
+                        default_resource=dev.get("default_resource", ""),
+                        category=str(dev.get("category", "")).strip().lower(),
+                        manufacturer=str(dev.get("manufacturer", "")).strip(),
+                        tested=_tested(dev, manifest),
+                        discovery=_discovery(dev, manifest, dev.get("default_resource", "")),
+                        model=str(dev.get("model", "")),
+                    )
                 )
-            )
     except KeyError as exc:
         raise PluginError(f"{manifest}: invalid manifest: '{exc.args[0]}' is missing") from exc
     except tomllib.TOMLDecodeError as exc:

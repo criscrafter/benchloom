@@ -157,8 +157,8 @@ def test_plugin_manager_switches_off_installs_and_removes(app, tmp_path, monkeyp
     details = dialog.details
     assert details.status_field.text() == "Switched off"
     assert details.id_field.text() == "hp" and details.source_field.text() == "Built-in"
-    assert details.device_list.count() == 10 and details.device_box.title() == "Devices (10)"
-    details.device_list.setCurrentRow(4)  # the 53131A: its settings are listed one per line
+    assert details.device_list.count() == 12 and details.device_box.title() == "Devices (12)"
+    details.device_list.setCurrentRow(6)  # the 53131A: its settings are listed one per line
     assert details.device_type.text() == "hp.53131a"
     assert details.device_default_name.text() == "counter"
     assert "Gate time" in details.device_settings.toPlainText()
@@ -616,7 +616,7 @@ def test_device_picker_groups_official_and_third_party_by_manufacturer(app):
     assert {family, "Hantek", "Feeltech", "Digitek", "Kunkin"} <= set(makers)
     assert not {"HP", "Agilent"} & set(makers)
     hp = official.child(makers.index(family))
-    assert hp.text(0) == f"{family}  (10)"
+    assert hp.text(0) == f"{family}  (12)"
     assert {hp.child(i).text(1) for i in range(hp.childCount())} == {
         "Counter", "Multimeter", "Power supply", "Data acquisition"}
     # a plugin without a manufacturer or kind falls back to its name and "Other"
@@ -645,7 +645,7 @@ def test_device_picker_search_finds_and_picks(app):
     assert dialog.device_type() == "hp.3478a" and dialog.name_edit.text() == "dmm"
 
     picker.search.setText("hewlett-packard")  # the plugin's description
-    assert set(picker.visible_ids()) == {"hp.6655a", "hp.6645a", "hp.6634a", "hp.3478a", "hp.3458a", "hp.34420a", "hp.53131a", "hp.34970a",
+    assert set(picker.visible_ids()) == {"hp.6655a", "hp.6645a", "hp.6634a", "hp.6633a", "hp.6632a", "hp.3478a", "hp.3458a", "hp.34420a", "hp.53131a", "hp.34970a",
                                             "hp.5384a", "hp.5334a"}
     picker.search.setText("acme")  # the third-party manufacturer and plugin name
     assert set(picker.visible_ids()) == {"acme.ps3005", "acme.gizmo"}
@@ -678,7 +678,7 @@ def test_device_picker_filters_by_kind(app):
     picker.set_kind("dmm")
     assert picker.sections["third_party"].isHidden()
     picker.set_kind("psu")  # official and third-party supplies alike
-    assert set(picker.visible_ids()) == {"hp.6655a", "hp.6645a", "hp.6634a", "demo.psu", "acme.ps3005"}
+    assert set(picker.visible_ids()) == {"hp.6655a", "hp.6645a", "hp.6634a", "hp.6633a", "hp.6632a", "demo.psu", "acme.ps3005"}
     assert not picker.sections["third_party"].isHidden()
     picker.search.setText("acme")  # search and kind together
     assert picker.visible_ids() == ["acme.ps3005"]
