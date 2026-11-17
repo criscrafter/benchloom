@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Friedrich-Christer Rosenthal
-"""HP 6655A DC power supply (120 V, 4 A), and a simulator for it.
+"""HP 6645A and 6655A DC power supplies (664xA / 665xA series), and a simulator.
 
 Commands and limits are from the Agilent programming guide for the 664xA, 665xA,
 667xA, 668xA and 669xA supplies (part no. 5964-8269); page numbers below are the
-guide's. The limits are also in Table 2-3 of the Keysight service manual for the
-654xA, 655xA, 664xA and 665xA supplies. The 6645A driver (hp6645a.py) is this one
-with the 6645A's limits.
+guide's. The models take the same commands and differ in their limits (MODELS):
+Table 3-1 of that guide, also Table 2-3 of the Keysight service manual for the
+654xA, 655xA, 664xA and 665xA supplies (p. 13).
 Calibration is not included: the guide leaves it to appendix A of the Operating Guide.
 """
 
@@ -14,14 +14,25 @@ from __future__ import annotations
 
 import random
 import re
+from dataclasses import dataclass
 
 from benchloom import Param, ScpiDevice, command
 from benchloom.plugin import CommandError
 from benchloom.scpi import ScpiSimulator, SimError, sim_bool, sim_number
 
-MAX_VOLTS = 122.85  # programmable maximum (Table 3-1)
-MAX_AMPS = 4.095
-MAX_OVP = 132.0
+
+@dataclass(frozen=True)
+class Ratings:
+    max_volts: float  # programmable maximum (Table 3-1)
+    max_amps: float
+    max_ovp: float
+    rst_amps: float  # the current *RST sets (Table 3-1)
+
+
+MODELS = {
+    "6645A": Ratings(max_volts=122.85, max_amps=1.535, max_ovp=132.0, rst_amps=0.006),
+    "6655A": Ratings(max_volts=122.85, max_amps=4.095, max_ovp=132.0, rst_amps=0.016),
+}
 # OUTP:PROT:DEL maximum: the command summary (p. 47) says 32.767, Table 3-1 32.727; a
 # 6645A on the bench answered OUTP:PROT:DEL? MAX with 32.767
 MAX_DELAY = 32.767
@@ -43,7 +54,13 @@ def _fault_names(bits: int) -> str:
 
 
 class HP6655A(ScpiDevice):
-    FAMILY = "665"  # *IDN? must name a model of this series, e.g. 6655A
+    MODELS = MODELS
+    model = "6655A"  # the plugin's [[device.model]] entries pick the others
+
+    @property
+    def family(self) -> str:
+        """*IDN? must name a model of this series: 665 for a 6655A, e.g. 6651A."""
+        return self.model[:3]
 
     def _query_or_nothing(self, text: str) -> str:
         """The reply, or "" when none comes (a GPIB adapter may return an empty line)."""
@@ -55,7 +72,7 @@ class HP6655A(ScpiDevice):
     def connect(self) -> None:
         identity = self._query_or_nothing("*IDN?")
         model = identity.split(",")[1].strip() if identity.count(",") >= 3 else ""
-        if model.startswith(self.FAMILY):
+        if model.startswith(self.family):
             # STAT:PRES sets every PTR filter bit, so each new fault is latched in the
             # Questionable Event register for get_latched_faults (p. 41). Then *CLS:
             # errors from before (on the bench: -420 after a GPIB scan addressed the
@@ -77,14 +94,14 @@ class HP6655A(ScpiDevice):
                     "saved in location 0, output on/off included) and try again.")
             raise CommandError("the supply does not answer *IDN?")
         raise CommandError(f"the instrument answers *IDN? with {identity!r}, "
-                           f"not as a {self.FAMILY}xA supply")
+                           f"not as a {self.family}xA supply")
 
     # --- output -------------------------------------------------------------------
-    @command("Set the output voltage", params={"volts": Param(unit="V", min=0, max=MAX_VOLTS)})
+    @command("Set the output voltage", params={"volts": Param(unit="V", min=0, max="max_volts")})
     def set_voltage(self, volts: float) -> None:
         self.send(f"VOLT {volts:.4f}")
 
-    @command("Set the current limit", params={"amps": Param(unit="A", min=0, max=MAX_AMPS)})
+    @command("Set the current limit", params={"amps": Param(unit="A", min=0, max="max_amps")})
     def set_current(self, amps: float) -> None:
         self.send(f"CURR {amps:.4f}")
 
@@ -111,7 +128,7 @@ class HP6655A(ScpiDevice):
 
     # --- protection ---------------------------------------------------------------
     @command("Set the over-voltage protection level",
-             params={"volts": Param(unit="V", min=0, max=MAX_OVP)})
+             params={"volts": Param(unit="V", min=0, max="max_ovp")})
     def set_ovp(self, volts: float) -> None:
         self.send(f"VOLT:PROT {volts:.3f}")
 
@@ -174,12 +191,12 @@ class HP6655A(ScpiDevice):
 
     # --- triggered changes --------------------------------------------------------
     @command("Set the voltage that the next trigger applies",
-             params={"volts": Param(unit="V", min=0, max=MAX_VOLTS)})
+             params={"volts": Param(unit="V", min=0, max="max_volts")})
     def set_triggered_voltage(self, volts: float) -> None:
         self.send(f"VOLT:TRIG {volts:.4f}")
 
     @command("Set the current limit that the next trigger applies",
-             params={"amps": Param(unit="A", min=0, max=MAX_AMPS)})
+             params={"amps": Param(unit="A", min=0, max="max_amps")})
     def set_triggered_current(self, amps: float) -> None:
         self.send(f"CURR:TRIG {amps:.4f}")
 
@@ -270,18 +287,24 @@ class HP6655A(ScpiDevice):
 
 
 class HP6655ASim(ScpiSimulator):
-    """A 6655A feeding a 50 Ω resistor."""
+    """A 6655A feeding a 50 Ω resistor, or a 6645A feeding 100 Ω."""
 
-    identity = "HEWLETT-PACKARD,6655A,0,fA.02.02sA.01.06pA.02.01"  # as on the bench
-    LOAD_OHMS = 50.0
-    MAX_VOLTS, MAX_AMPS, MAX_OVP = MAX_VOLTS, MAX_AMPS, MAX_OVP
-    RST_AMPS = 0.016  # Table 3-1
+    MODELS = MODELS
+    model = "6655A"
+    LOAD_OHMS = {"6645A": 100.0, "6655A": 50.0}
+
+    def __init__(self, **options):
+        self.ratings = MODELS[self.model]
+        # firmware as on the bench (the 6645A and the 6655A had the same)
+        self.identity = f"HEWLETT-PACKARD,{self.model},0,fA.02.02sA.01.06pA.02.01"
+        self.load_ohms = self.LOAD_OHMS[self.model]
+        super().__init__(**options)
     relay_option = False  # set True for a supply with the output relay option
     SAVED = ("volts", "amps", "ocp", "output", "ovp", "delay", "relay", "polarity", "digital")
 
     def reset(self) -> None:
-        self.volts, self.amps, self.output = 0.0, self.RST_AMPS, False
-        self.ovp, self.ocp, self.delay = self.MAX_OVP, False, 0.2
+        self.volts, self.amps, self.output = 0.0, self.ratings.rst_amps, False
+        self.ovp, self.ocp, self.delay = self.ratings.max_ovp, False, 0.2
         self.relay, self.polarity, self.digital = False, "NORM", 0
         self.tripped = 0  # questionable bits of a latched protection
         self.ques_events = 0
@@ -308,10 +331,10 @@ class HP6655ASim(ScpiSimulator):
         wtg = OPER_WTG if self.armed else 0
         if not self.output or self.tripped:
             return 0.0, 0.0, wtg
-        amps = self.volts / self.LOAD_OHMS
+        amps = self.volts / self.load_ohms
         if amps <= self.amps:
             return self.volts, amps, OPER_CV | wtg
-        return self.amps * self.LOAD_OHMS, self.amps, OPER_CC | wtg
+        return self.amps * self.load_ohms, self.amps, OPER_CC | wtg
 
     def _check_protection(self) -> None:
         before = self.tripped
@@ -432,15 +455,15 @@ class HP6655ASim(ScpiSimulator):
             return str(bits)
 
         return [
-            (r"(SOUR:)?VOLT(:LEV)?(:IMM)?", setter("volts", 0, self.MAX_VOLTS)),
+            (r"(SOUR:)?VOLT(:LEV)?(:IMM)?", setter("volts", 0, self.ratings.max_volts)),
             (r"(SOUR:)?VOLT(:LEV)?(:IMM)?\?", number(lambda: self.volts)),
-            (r"(SOUR:)?CURR(:LEV)?(:IMM)?", setter("amps", 0, self.MAX_AMPS)),
+            (r"(SOUR:)?CURR(:LEV)?(:IMM)?", setter("amps", 0, self.ratings.max_amps)),
             (r"(SOUR:)?CURR(:LEV)?(:IMM)?\?", number(lambda: self.amps)),
-            (r"(SOUR:)?VOLT(:LEV)?:TRIG", triggered("volts_trig", 0, self.MAX_VOLTS)),
+            (r"(SOUR:)?VOLT(:LEV)?:TRIG", triggered("volts_trig", 0, self.ratings.max_volts)),
             (r"(SOUR:)?VOLT(:LEV)?:TRIG\?", pending("volts_trig", lambda: self.volts)),
-            (r"(SOUR:)?CURR(:LEV)?:TRIG", triggered("amps_trig", 0, self.MAX_AMPS)),
+            (r"(SOUR:)?CURR(:LEV)?:TRIG", triggered("amps_trig", 0, self.ratings.max_amps)),
             (r"(SOUR:)?CURR(:LEV)?:TRIG\?", pending("amps_trig", lambda: self.amps)),
-            (r"(SOUR:)?VOLT:PROT(:LEV)?", setter("ovp", 0, self.MAX_OVP)),
+            (r"(SOUR:)?VOLT:PROT(:LEV)?", setter("ovp", 0, self.ratings.max_ovp)),
             (r"(SOUR:)?VOLT:PROT(:LEV)?\?", number(lambda: self.ovp)),
             (r"(SOUR:)?CURR:PROT:STAT", flag("ocp")),
             (r"(SOUR:)?CURR:PROT:STAT\?", lambda arg: "1" if self.ocp else "0"),

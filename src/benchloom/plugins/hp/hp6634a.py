@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Friedrich-Christer Rosenthal
-"""HP 6634A DC power supply (100 V, 1 A, two quadrants), and a simulator for it.
+"""HP 6632A, 6633A and 6634A DC power supplies (two quadrants), and a simulator.
 
 The 6632A-6634A predate SCPI: short HP-IB commands such as VSET 5 and VOUT?, with
 replies of plain numbers. Everything here is from the HP operating manual for the
 6632A, 6633A and 6634A (part no. 5957-6360, May 1992 revision, with the 3/23/88
 change sheet): commands Table 6-1, ranges Table 6-2, status bits Table 6-4, error
-codes Table 6-6, self-test codes Table 6-7. Page numbers below are the manual's.
+codes Table 6-6, self-test codes Table 6-7. Page numbers below are the manual's. The
+three models take the same commands and differ in their ranges (MODELS).
 
 Not included: service requests (SRQ, PON); Benchloom does not receive them, and PON
 writes non-volatile memory and is accepted only once per power-on (p. 6-11). Nor
@@ -18,14 +19,30 @@ mode (CMODE 0) switched the output on, even after OUT 0 in calibration mode.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 from benchloom import CommandError, Device, Param, command
 from benchloom.transports import SimTransport
 
-MODEL = "HP6634A"
-MAX_VOLTS = 102.38  # Table 6-2
-MIN_AMPS, MAX_AMPS = 0.004, 1.0238  # below the minimum the supply sets the minimum
-MAX_OVP = 110.0
+@dataclass(frozen=True)
+class Ratings:
+    max_volts: float  # programmable maximum
+    min_amps: float  # below it the supply sets the minimum (Table 6-2, note **)
+    max_amps: float
+    max_ovp: float
+    sink_offset: float  # the sink limit is this much beyond the current limit (A)
+
+
+# Programmable ranges: Table 6-2 (the same as Table 1-1); the sink offset is the
+# "-Current offset" of Table 1-1
+MODELS = {
+    "6632A": Ratings(max_volts=20.475, min_amps=0.02, max_amps=5.1188, max_ovp=22.0,
+                     sink_offset=0.25),
+    "6633A": Ratings(max_volts=51.188, min_amps=0.008, max_amps=2.0475, max_ovp=55.0,
+                     sink_offset=0.1),
+    "6634A": Ratings(max_volts=102.38, min_amps=0.004, max_amps=1.0238, max_ovp=110.0,
+                     sink_offset=0.05),
+}
 MAX_DELAY = 32.767  # DLY, in 4 ms steps (p. 6-10)
 
 # Status, Astatus, Fault and Mask register bits (Table 6-4)
@@ -67,6 +84,14 @@ def _names(bits: int, only=None) -> str:
 
 
 class HP6634A(Device):
+    MODELS = MODELS
+    model = "6634A"  # the plugin's [[device.model]] entries pick the others
+
+    @property
+    def identity(self) -> str:
+        """What ID? answers: the model number (p. 6-13), e.g. HP6634A on the bench."""
+        return f"HP{self.model}"
+
     def _query(self, text: str) -> str:
         return self.transport.query(text).strip()
 
@@ -100,17 +125,18 @@ class HP6634A(Device):
             identity = self._query("ID?")
         except TimeoutError:
             identity = ""
-        if identity != MODEL:
-            raise CommandError(f"the instrument answers ID? with {identity!r}, not {MODEL!r}")
+        if identity != self.identity:
+            raise CommandError(f"the instrument answers ID? with {identity!r}, "
+                               f"not {self.identity!r}")
 
     # --- output -----------------------------------------------------------------------
-    @command("Set the output voltage", params={"volts": Param(unit="V", min=0, max=MAX_VOLTS)})
+    @command("Set the output voltage", params={"volts": Param(unit="V", min=0, max="max_volts")})
     def set_voltage(self, volts: float) -> None:
         self._send(f"VSET {volts:.4f}")
 
-    @command(f"Set the current limit ({MIN_AMPS:g} A minimum: lower values give the "
-             "minimum). Also sets the sink limit: about 50 mA beyond it, negative",
-             params={"amps": Param(unit="A", min=0, max=MAX_AMPS)})
+    @command("Set the current limit ({min_amps:g} A minimum: lower values give the "
+             "minimum). Also sets the sink limit: about {sink_offset:g} A beyond it, "
+             "negative", params={"amps": Param(unit="A", min=0, max="max_amps")})
     def set_current(self, amps: float) -> None:
         self._send(f"ISET {amps:.5f}")
 
@@ -125,7 +151,7 @@ class HP6634A(Device):
 
     # --- protection ---------------------------------------------------------------------
     @command("Set the over-voltage protection level (trips a crowbar across the output)",
-             params={"volts": Param(unit="V", min=0, max=MAX_OVP)})
+             params={"volts": Param(unit="V", min=0, max="max_ovp")})
     def set_ovp(self, volts: float) -> None:
         self._send(f"OVSET {volts:.2f}")
 
@@ -234,16 +260,19 @@ class HP6634A(Device):
 
 
 class HP6634ASim(SimTransport):
-    """A 6634A feeding a 100 Ω resistor, rear switch on FAST."""
+    """A 6632A, 6633A or 6634A feeding a 100 Ω resistor, rear switch on FAST."""
 
+    MODELS = MODELS
+    model = "6634A"
     LOAD_OHMS = 100.0
 
     def __init__(self, **options):
+        self.ratings = MODELS[self.model]
         super().__init__(**options)
         self.power_on()
 
     def power_on(self) -> None:
-        self.volts, self.amps, self.ovp = 0.0, MIN_AMPS, MAX_OVP
+        self.volts, self.amps, self.ovp = 0.0, self.ratings.min_amps, self.ratings.max_ovp
         self.output, self.ocp, self.delay, self.display = True, False, 0.008, True
         self.mask, self.fault, self.error, self.tripped = 0, 0, 0, 0
         self.astatus = self._bits()
@@ -301,15 +330,15 @@ class HP6634ASim(SimTransport):
                       "UNMASK") and value is None:
             return self._fail(20)
         if header == "VSET":
-            if not 0 <= value <= MAX_VOLTS:
+            if not 0 <= value <= self.ratings.max_volts:
                 return self._fail(41)
             self.volts = value
         elif header == "ISET":
-            if not 0 <= value <= MAX_AMPS:
+            if not 0 <= value <= self.ratings.max_amps:
                 return self._fail(42)
-            self.amps = max(MIN_AMPS, value)
+            self.amps = max(self.ratings.min_amps, value)
         elif header == "OVSET":
-            if not 0 <= value <= MAX_OVP:
+            if not 0 <= value <= self.ratings.max_ovp:
                 return self._fail(43)
             self.ovp = value
         elif header in ("OCP", "OUT", "DSP"):
@@ -350,7 +379,7 @@ class HP6634ASim(SimTransport):
         elif header == "TEST?":
             return "     0 "
         elif header == "ID?":
-            return MODEL
+            return f"HP{self.model}"
         elif header == "ROM?":
             return "B01 B01"  # as the 6634A on the bench
         else:

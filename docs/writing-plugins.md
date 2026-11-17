@@ -252,6 +252,81 @@ def set_input(self, source: str = "front") -> None: ...   # optional, with a def
   `{"time": [...], "volts": [...]}`, which `save_waveform` understands.
 - The first line of the docstring is used when the decorator has no text.
 
+### Models: one driver, several limits
+
+Instrument families often share one command set and differ only in their
+ratings, like the HP 6632A, 6633A and 6634A. Write one driver with a table of
+models, and let the commands name the limits instead of giving numbers:
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Ratings:
+    max_volts: float
+    max_amps: float
+
+class Psu(Device):
+    MODELS = {"PS-3005": Ratings(30.0, 5.0), "PS-6003": Ratings(60.0, 3.0)}
+    model = "PS-3005"   # used when the class is created directly, as in tests
+
+    @command("Set the current limit (up to {max_amps:g} A on the {model})",
+             params={"amps": Param(unit="A", min=0, max="max_amps")})
+    def set_current_limit(self, amps: float) -> None:
+        self.transport.write(f"ISET {amps:.3f}")
+
+    def connect(self) -> None:
+        if self.model not in self.transport.query("*IDN?"):
+            raise CommandError(f"this is not a {self.model}")
+```
+
+- A `min` or `max` that is a text names a field of the model's ratings (a
+  dataclass or a dict); `{field}` and `{model}` in a command's text are filled
+  in the same way.
+- `self.model` is the model in use, `self.ratings` its ratings.
+- A simulator can have the same `MODELS` and `model`: it is made per model too.
+- `model_variant(Psu, "PS-6003")` gives the class for one model, e.g. in tests.
+
+In `plugin.toml`, one `[[device]]` entry holds what the models share, with a
+`[[device.model]]` for each model. Each becomes a device type of its own, with
+its own id in projects:
+
+```toml
+[[device]]
+driver = "psu:Psu"
+simulator = "psu:PsuSim"
+transports = ["serial", "sim"]
+category = "psu"
+description = "Programmable supply, {rating}, with a serial port."
+
+[[device.setting]]          # shared by all models
+name = "check_errors"
+type = "bool"
+default = true
+
+[[device.model]]
+id = "ps3005"               # the device id: acme.ps3005
+model = "PS-3005"           # the key in the driver's MODELS
+name = "ACME PS-3005"
+rating = "30 V / 5 A"       # any text key, for {rating} in the description
+tested = "yes: on a PS-3005"
+
+[device.model.discovery]    # only this model's
+idn = 'PS-3005'
+
+[[device.model]]
+id = "ps6003"
+model = "PS-6003"
+name = "ACME PS-6003"
+rating = "60 V / 3 A"
+tested = "no: written from the manual"
+```
+
+A model can set any key of the device entry (`name`, `description`, `tested`,
+`discovery`, `default_resource`, ...); what it leaves out comes from the
+`[[device]]` entry. Without `[[device.model]]` an entry is one device type, as
+before.
+
 ### Talking to the instrument
 
 `self.transport` is the open connection:

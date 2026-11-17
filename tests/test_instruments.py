@@ -6,7 +6,7 @@ import pytest
 
 from benchloom.engine import open_device, run_project
 from benchloom.modbus import crc16, crc_ok, with_crc
-from benchloom.plugin import CommandError, PluginRegistry
+from benchloom.plugin import CommandError, PluginRegistry, model_variant
 from benchloom.plugins.kunkin.simulator import KP184Sim
 from benchloom.transports import RawSimTransport
 from benchloom.project import DeviceConfig, Project, create_project
@@ -293,11 +293,10 @@ def test_6655a_newer_commands_work_on_its_simulator():
 
 def test_6655a_checks_the_model_and_is_found_by_its_idn():
     from benchloom.discovery import match_idn
-    from benchloom_plugin_hp.hp6645a import HP6645ASim
-    from benchloom_plugin_hp.hp6655a import HP6655A
+    from benchloom_plugin_hp.hp6655a import HP6655A, HP6655ASim
 
     with pytest.raises(CommandError, match="not as a 665xA supply"):
-        HP6655A(HP6645ASim()).connect()
+        HP6655A(model_variant(HP6655ASim, "6645A")()).connect()
     found = match_idn("HEWLETT-PACKARD,6655A,0,fA.02.02sA.01.06pA.02.01", REGISTRY)
     assert [m.device_id for m in found] == ["hp.6655a"]
     found = match_idn("HEWLETT-PACKARD,6645A,0,fA.02.02sA.01.06pA.02.01", REGISTRY)
@@ -495,6 +494,30 @@ def test_6634a_connect_clears_an_old_error_and_checks_the_model():
 
     with pytest.raises(CommandError, match="not 'HP6634A'"):
         HP6634A(Other()).connect()
+    model_variant(HP6634A, "6632A")(Other()).connect()  # the 6632A's own reply
+
+
+def test_6632a_and_6633a_have_their_own_ranges():
+    # Table 6-2 / Table 1-1 of the operating manual
+    for device_id, model, volts, low, amps, ovp, offset in (
+            ("hp.6632a", "HP6632A", 20.475, 0.02, 5.1188, 22, 0.25),
+            ("hp.6633a", "HP6633A", 51.188, 0.008, 2.0475, 55, 0.1)):
+        psu, sim = open_sim(device_id)
+        assert psu.idn() == model and sim.ovp == ovp  # OVP at its maximum at power-on
+        psu.set_voltage(volts)
+        psu.set_current(amps)
+        psu.set_ovp(ovp)
+        psu.set_current(0)  # below the minimum: the supply takes its minimum
+        assert sim.amps == pytest.approx(low)
+        for name, value, limit in (("set_voltage", volts + 0.1, f"{volts:g} V"),
+                                   ("set_current", amps + 0.01, f"{amps:g} A"),
+                                   ("set_ovp", ovp + 1, f"{ovp:g} V")):
+            with pytest.raises(CommandError, match=f"above the maximum of {limit}"):
+                psu.call(name, value)
+        doc = psu.commands()["set_current"].doc
+        assert f"{low:g} A minimum" in doc and f"about {offset:g} A beyond" in doc
+        spec = REGISTRY.device(device_id)
+        assert spec.model == model[2:] and spec.settings == REGISTRY.device("hp.6634a").settings
 
 
 def test_6634a_close_switches_the_output_off_and_has_no_calibration():
@@ -509,8 +532,10 @@ def test_6634a_close_switches_the_output_off_and_has_no_calibration():
 
 
 def test_664x_665x_check_the_model_when_connecting():
-    from benchloom_plugin_hp.hp6645a import HP6645A, HP6645ASim
-    from benchloom_plugin_hp.hp6655a import HP6655ASim
+    from benchloom_plugin_hp.hp6655a import HP6655A, HP6655ASim
+
+    HP6645A = model_variant(HP6655A, "6645A")
+    HP6645ASim = model_variant(HP6655ASim, "6645A")
 
     sim = HP6645ASim()
     sim.errors.append('-420,"Query UNTERMINATED"')  # left over from before, as on the bench

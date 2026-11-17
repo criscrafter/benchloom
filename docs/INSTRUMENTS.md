@@ -8,7 +8,8 @@ Each device type says whether it was tried on a real instrument: **Tried on
 hardware** in the Add device dialog and the plugin manager, the `tested` line of
 its `plugin.toml`, and `benchloom describe`. Tried: the KP184, Chroma 6404,
 DT-4000ZC; partly (one model of a family, or without options): the FY6900,
-DSO5102P, 53131A, 5384A, 5334B, 6655A, 6645A, 6634A and the 34970A mainframe without cards. **Not tried
+DSO5102P, 53131A, 5384A, 5334B, 6655A, 6645A, 6634A (also covering the 6632A and 6633A, which share its
+driver) and the 34970A mainframe without cards. **Not tried
 yet:** the 3478A, 3458A, 34420A, Fluke 8508A and Wavetek 1281 and 4950.
 Those are written from the manuals listed for each instrument and tested against
 their simulators; expect small fixes on first contact.
@@ -260,7 +261,10 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
   `ID?` with `ID HP6645A`. The manual names `ID?` (Table B-1) but not its
   reply.
 
-## HP 6634A power supply (`hp.6634a`)
+## HP 6632A, 6633A and 6634A power supplies (`hp.6632a`, `hp.6633a`, `hp.6634a`)
+
+The three models share one driver and command set and differ only in their
+ranges; pick the model in the Add device dialog.
 
 - **Connection:** GPIB, as for the 6655A above (`prologix://COM17/1` for an AR488
   on COM17, GPIB address 1). The address is set with the front panel `ADDR` key;
@@ -268,11 +272,19 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
 - **Command set:** the supply's own HP-IB commands (`VSET`, `VOUT?`, `STS?` …),
   not SCPI; it does not answer `*IDN?`. When it connects, the driver reads the
   error register once (an old error there swallowed the first reply on the
-  bench) and checks that `ID?` answers `HP6634A`.
-- **Ratings:** 0 to 102.38 V, 0.004 to 1.0238 A (lower values give 0.004 A,
-  without an error), over-voltage protection 0 to 110 V (Table 6-2). Two
-  quadrants: it also sinks current; the sink limit follows the current setting,
-  about 50 mA beyond it, and cannot be set on its own.
+  bench) and checks that `ID?` answers with the model, e.g. `HP6634A`.
+- **Ratings** (Table 6-2, the same in Table 1-1; below the minimum current the
+  supply sets the minimum, without an error):
+
+    | Model | Voltage | Current | Over-voltage | Sink offset |
+    |---|---|---|---|---|
+    | 6632A | 0 to 20.475 V | 0.02 to 5.1188 A | 0 to 22 V | 250 mA |
+    | 6633A | 0 to 51.188 V | 0.008 to 2.0475 A | 0 to 55 V | 100 mA |
+    | 6634A | 0 to 102.38 V | 0.004 to 1.0238 A | 0 to 110 V | 50 mA |
+
+  Two quadrants: the supply also sinks current; the sink limit follows the
+  current setting, the "-Current offset" of Table 1-1 beyond it, and cannot be
+  set on its own.
 - **Commands:**
     - Output: `set_voltage`, `set_current`, `set_output`, `reset` (`CLR`: the
       power-on state, with the output on at 0 V).
@@ -304,13 +316,13 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
   supply's calibration. Calibrate it as the manual describes, with `write` and
   `query` if need be.
 - **Find devices** shows the supply's address but not its model: it asks
-  `*IDN?`, which the 6634A does not know.
+  `*IDN?`, which these supplies do not know.
 - **Tried on hardware:** a 6634A (firmware B01 B01, rear switch on FAST)
   through an AR488, at 10 V into a KP184 load: CV, CC at the current limit, the
   over-voltage crowbar and the over-current trip with clearing, latched status
   and the fault register with a mask, the delay, display off, self-test, and
-  the output switched off when the test ends. Not tried: sinking current, the
-  6632A and 6633A.
+  the output switched off when the test ends. Not tried: sinking current, a
+  6632A or 6633A.
 - **Seen on the bench:** replies are numbers padded with spaces (`   0.01`,
   `  1025 `), as Table 6-1 describes. Leaving calibration mode (`CMODE 0`)
   switched the output on, even after `OUT 0` in calibration mode; the manual
@@ -318,6 +330,9 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
 - **Source:** HP operating manual for the 6632A, 6633A and 6634A (part no.
   5957-6360, May 1992 revision; the February 1987 printing and its change sheet
   of 3/23/88 agree with it).
+- **Uncertain:** the manual says only that `ID?` returns the model number
+  (p. 6-13); the 6634A on the bench answered `HP6634A`, and the driver expects
+  `HP6632A` and `HP6633A` from the others.
 
 ## HP 3478A multimeter (`hp.3478a`)
 
