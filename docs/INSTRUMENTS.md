@@ -8,7 +8,7 @@ Each device type says whether it was tried on a real instrument: **Tried on
 hardware** in the Add device dialog and the plugin manager, the `tested` line of
 its `plugin.toml`, and `benchloom describe`. Tried: the KP184, Chroma 6404,
 DT-4000ZC; partly (one model of a family, or without options): the FY6900,
-DSO5102P, 53131A, 5384A, 5334B and the 34970A mainframe without cards. **Not tried
+DSO5102P, 53131A, 5384A, 5334B, 6645A and the 34970A mainframe without cards. **Not tried
 yet:** the 6655A, 3478A, 3458A, 34420A, Fluke 8508A and Wavetek 1281 and 4950.
 Those are written from the manuals listed for each instrument and tested against
 their simulators; expect small fixes on first contact.
@@ -152,15 +152,92 @@ USB instrument (USBTMC). Benchloom can talk to it without a vendor VISA.
   measurements time out. A Prologix allows up to 3 s, an AR488 up to 32 s.
 - **Ratings:** programmable to 122.85 V and 4.095 A; over-voltage protection to
   132 V (from Table 3-1 of the programming guide).
-- **Commands:** `set_voltage`, `set_current`, `set_output`, `set_ovp`, `set_ocp`,
-  `clear_protection`, `measure_voltage`, `measure_current`, `measure_power`,
-  `get_mode` (CV, CC or OFF), `get_faults`, plus the common SCPI commands.
+- **Commands:**
+    - Output: `set_voltage`, `set_current`, `get_voltage_setting`,
+      `get_current_setting` (programmed values, not measurements), `set_output`,
+      `is_output_on`, `wait_settled` (waits until changes have settled, `*OPC?`).
+    - Protection: `set_ovp`, `get_ovp`, `set_ocp`, `is_ocp_on`,
+      `set_protection_delay` / `get_protection_delay` (0 to 32.767 s, 0.2 s after
+      `*RST`: how long a CV, CC or unregulated state must last before it is
+      reported; it also delays the over-current trip, not the over-voltage one),
+      `clear_protection`.
+    - Measurements and status: `measure_voltage`, `measure_current`,
+      `measure_power`, `get_mode` (CV, CC or OFF), `get_faults` (active now),
+      `get_latched_faults` (every fault since the last call or the connection,
+      even one that is gone again; reading clears them).
+    - Triggered changes: `set_triggered_voltage` and `set_triggered_current` set
+      levels that wait for a trigger; `arm_trigger` arms it for one trigger,
+      `set_trigger_continuous(true)` keeps it armed; `trigger` applies the levels,
+      `abort_trigger` drops them; `is_waiting_for_trigger`. Unarmed, a trigger is
+      ignored.
+    - Stored states: `save_state(location)` and `recall_state(location)`, 0 to 4:
+      voltage, current, protection, delay, output on/off, relay and digital port.
+      The memory is non-volatile, and location 0 may be the power-on state.
+      Careful: recalling can switch the output on at the saved voltage.
+    - Display: `display_text` (up to 12 characters, 15 with `.` `,` `:`; A–Z,
+      0–9, space and `_ | " $ < > + - / = ? . : ,`; letters are shown in upper
+      case, other characters are refused), `display_normal`, `set_display`.
+    - Output relay (option 760 only): `set_relay`, `set_relay_polarity` (`NORM`
+      or `REV`). Without the option the supply refuses them (-241, "Hardware
+      missing"). `get_options` lists the options (`0` when there are none).
+    - Digital port (when its internal jumper sets it to digital I/O):
+      `set_digital_port(0 to 7)`, `get_digital_port`; bit 0 = pin 1, bit 1 =
+      pin 2, bit 2 = pin 3, which is an input for 0 to 3 and an output for 4 to 7
+      (chart on p. 36).
+    - Other: `self_test` (`*TST?`, 0 when it passes), plus the common SCPI
+      commands.
+- **When it connects:** `STAT:PRES` (so every fault is latched for
+  `get_latched_faults`) and `*CLS` (clears the error queue: an old error would
+  otherwise fail the first setting).
+- **Not included:** calibration; the guide leaves it to appendix A of the
+  Operating Guide, which Benchloom was not written from.
 - **Error checking:** after each setting the driver asks the supply for errors,
   so a rejected command fails at the line that sent it. Turn this off with
   `check_errors = false` if it is too slow.
+- **Language:** the supply must be set to SCPI. When it connects, the driver
+  checks that `*IDN?` names a 665xA. A supply set to the ARPS compatibility
+  language (appendix B of the programming guide) does not answer `*IDN?`; the
+  driver then asks `ID?` and says so. Send `SYST:LANG TMSL` once to switch: the
+  supply keeps the language at power-off and, on switching, recalls the state
+  saved in location 0, output on or off included.
 - **Source:** Agilent programming guide for the 664xA, 665xA, 667xA, 668xA and
   669xA supplies (part no. 5964-8269). The other 665xA models work with the same
   driver, but its limits are the 6655A's.
+- **Uncertain:** the guide's text says pin 3 of the digital port becomes an
+  input when it is "programmed high", the chart the opposite (bit 2 = 0 is
+  input); the driver follows the chart. The guide also says `*RCL` takes 0 to 3,
+  and `*SAV` 0 to 4 on the 664xA, 665xA and 667xA; a 6645A recalled location 4.
+
+## HP 6645A power supply (`hp.6645a`)
+
+- **Connection, commands, language and error checking:** as for the 6655A
+  above; the two share their driver and command set. When it connects, the
+  driver checks that `*IDN?` names a 664xA.
+- **Ratings:** programmable to 122.85 V and 1.535 A; over-voltage protection to
+  132 V (Table 3-1 of the programming guide; the same in Table 2-3 of the
+  service manual). After `*RST` the current limit is 0.006 A.
+- **Simulator:** a 6645A feeding a 100 Ω resistor.
+- **Tried on hardware:** a 6645A (firmware fA.02.02 sA.01.06 pA.02.01, no
+  options) through an AR488, at up to 10 V into a KP184 load: CV, CC at the
+  current limit, the over-voltage and over-current trips, clearing them and the
+  latched faults, triggered changes (single, continuous, abort), the protection
+  delay, saving and recalling location 4, display text and display off,
+  self-test, the relay commands refused without the option, reading the
+  digital port, and the output switched off when the test ends. Not tried: the
+  relay with the option, writing the digital port, the other 664xA models.
+- **Seen on the bench:** the 6645A answered `CURR? MAX` with 1.537 A; the
+  driver keeps the guide's 1.535 A. `OUTP:PROT:DEL? MAX` gave 32.767 s (Table
+  3-1 says 32.727, the command summary 32.767). `*OPC?` and `*TST?` answer
+  `+1` and `+0`.
+- **Find devices** recognizes it by its `*IDN?` reply (any 6641A to 6645A),
+  once the supply is set to SCPI.
+- **Sources:** Keysight programming guide for the 664xA, 665xA, 667xA, 668xA and
+  669xA supplies (part no. 5964-8269) and the Keysight service manual for the
+  654xA, 655xA, 664xA and 665xA supplies. The other 664xA models work with the
+  same driver, but its limits are the 6645A's.
+- **Seen on the bench:** a 6645A set to the compatibility language answered
+  `ID?` with `ID HP6645A`. The manual names `ID?` (Table B-1) but not its
+  reply.
 
 ## HP 3478A multimeter (`hp.3478a`)
 

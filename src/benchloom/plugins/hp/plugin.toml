@@ -32,6 +32,40 @@ default = true
 help = "Asks the instrument for errors after each setting; turn off only if it is too slow."
 
 [[device]]
+id = "6645a"
+name = "HP 6645A power supply"
+description = """120 V / 1.5 A / 200 W single-output DC supply with GPIB and SCPI: \
+voltage, current limit, over-voltage and over-current protection, protection delay, \
+measurements, CV/CC mode and faults (also latched ones), triggered changes, stored \
+states, display text, the output relay option and the digital port. Works with the \
+other 664xA models too, within their own ratings. The supply must be set to the SCPI \
+language, not the compatibility language. Switches the output off when a test ends \
+unless `leave_output_on = true`."""
+tested = "partly: a 6645A (firmware fA.02.02 sA.01.06 pA.02.01, no options) through an AR488, with a KP184 load; not the relay option, writing the digital port or the other 664xA"
+driver = "hp6645a:HP6645A"
+simulator = "hp6645a:HP6645ASim"
+transports = ["usbtmc", "prologix", "visa", "sim"]
+default_name = "psu"
+category = "psu"
+
+# "Find devices": the model in its *IDN? reply, e.g. HEWLETT-PACKARD,6645A,0,fA.02.02...
+[device.discovery]
+idn = ',664[1-5]A,'
+
+[[device.setting]]
+name = "leave_output_on"
+label = "Leave the output on after a test"
+type = "bool"
+default = false
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Asks the instrument for errors after each setting; turn off only if it is too slow."
+
+[[device]]
 id = "3478a"
 name = "HP 3478A multimeter"
 description = """5½-digit bench multimeter with GPIB (pre-SCPI command set): DC/AC \

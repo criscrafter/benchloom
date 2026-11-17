@@ -251,6 +251,156 @@ def test_6655a_close_switches_output_off():
     assert sim.output is False
 
 
+# --- HP 6645A --------------------------------------------------------------------------
+def test_6645a_limits_and_cv_cc():
+    psu, sim = open_sim("hp.6645a")
+    assert psu.idn().startswith("HEWLETT-PACKARD,6645A")
+    assert sim.amps == pytest.approx(0.006)  # *RST current (Table 3-1)
+    psu.set_voltage(120)
+    psu.set_current(1.5)
+    psu.set_output(True)
+    assert psu.get_mode() == "CV"
+    assert psu.measure_current() == pytest.approx(1.2, abs=0.01)  # 120 V into 100 Ω
+    psu.set_current(0.5)
+    assert psu.get_mode() == "CC"
+    assert psu.measure_voltage() == pytest.approx(50, abs=0.01)
+    with pytest.raises(CommandError, match="above the maximum of 1.535 A"):
+        psu.call("set_current", 2)  # the 6655A's 4 A is out of range here
+    with pytest.raises(CommandError, match="above the maximum of 122.85 V"):
+        psu.call("set_voltage", 123)
+    with pytest.raises(CommandError, match="above the maximum of 132 V"):
+        psu.call("set_ovp", 133)
+    psu.close()
+    assert sim.output is False
+
+
+def test_6645a_triggered_changes():
+    psu, sim = open_sim("hp.6645a")
+    psu.set_voltage(10)
+    psu.set_current(1)
+    psu.set_output(True)
+    psu.set_triggered_voltage(20)
+    psu.set_triggered_current(0.5)
+    psu.trigger()  # not armed: ignored
+    assert psu.get_voltage_setting() == pytest.approx(10)
+    assert not psu.is_waiting_for_trigger()
+    psu.arm_trigger()
+    assert psu.is_waiting_for_trigger()
+    psu.trigger()
+    assert psu.get_voltage_setting() == pytest.approx(20)
+    assert psu.get_current_setting() == pytest.approx(0.5)
+    assert not psu.is_waiting_for_trigger()  # armed for one trigger only
+    psu.set_trigger_continuous(True)
+    assert psu.is_waiting_for_trigger()
+    psu.set_triggered_voltage(30)
+    psu.abort_trigger()  # drops the pending level, stays armed (continuous)
+    psu.trigger()
+    assert psu.get_voltage_setting() == pytest.approx(20)
+    assert psu.is_waiting_for_trigger()
+    with pytest.raises(CommandError, match="above the maximum of 1.535 A"):
+        psu.call("set_triggered_current", 2)
+
+
+def test_6645a_protection_delay_settings_and_latched_faults():
+    psu, sim = open_sim("hp.6645a")
+    assert psu.get_protection_delay() == pytest.approx(0.2)  # *RST value, Table 3-1
+    psu.set_protection_delay(1.5)
+    assert psu.get_protection_delay() == pytest.approx(1.5)
+    with pytest.raises(CommandError, match="above the maximum of 32.767 s"):
+        psu.call("set_protection_delay", 40)
+    psu.set_ovp(50)
+    psu.set_ocp(True)
+    assert psu.get_ovp() == pytest.approx(50) and psu.is_ocp_on()
+    psu.set_ocp(False)
+    psu.set_voltage(20)
+    psu.set_output(True)
+    psu.set_ovp(15)  # trips
+    psu.set_ovp(30)
+    psu.clear_protection()
+    assert psu.get_faults() == ""  # gone again ...
+    assert psu.get_latched_faults() == "over-voltage"  # ... but latched
+    assert psu.get_latched_faults() == ""  # reading cleared it
+    psu.wait_settled()
+    assert psu.self_test() == 0 and psu.get_options() == "0"
+
+
+def test_6645a_save_and_recall_states():
+    psu, sim = open_sim("hp.6645a")
+    psu.set_voltage(12)
+    psu.set_current(0.3)
+    psu.set_output(True)
+    psu.save_state(4)
+    psu.set_voltage(1)
+    psu.set_output(False)
+    psu.display_text("HELLO")
+    psu.recall_state(4)
+    assert psu.get_voltage_setting() == pytest.approx(12)
+    assert psu.get_current_setting() == pytest.approx(0.3)
+    assert psu.is_output_on()  # the saved output state comes back
+    assert sim.display_mode == "NORM"  # *RCL resets the display (p. 30)
+    psu.reset()
+    assert sim.saved[4]["volts"] == 12  # kept through *RST: non-volatile
+    with pytest.raises(CommandError, match="must be one of"):
+        psu.call("save_state", 5)
+
+
+def test_6645a_display():
+    psu, sim = open_sim("hp.6645a")
+    psu.display_text("Test 1: 5 V")
+    assert sim.display_mode == "TEXT" and sim.display_text == "TEST 1: 5 V"
+    psu.display_normal()
+    assert sim.display_mode == "NORM"
+    psu.set_display(False)
+    assert sim.display is False
+    with pytest.raises(CommandError, match="cannot show"):
+        psu.display_text("50 °C")
+
+
+def test_6645a_relay_and_digital_port():
+    psu, sim = open_sim("hp.6645a")
+    with pytest.raises(CommandError, match="-241"):  # no relay option
+        psu.set_relay(True)
+    sim.relay_option = True
+    psu.set_relay(True)
+    psu.set_relay_polarity("REV")
+    assert sim.relay and sim.polarity == "REV"
+    psu.set_digital_port(5)
+    assert psu.get_digital_port() == 5
+    with pytest.raises(CommandError, match="above the maximum"):
+        psu.call("set_digital_port", 8)
+
+
+def test_664x_665x_check_the_model_when_connecting():
+    from benchloom_plugin_hp.hp6645a import HP6645A, HP6645ASim
+    from benchloom_plugin_hp.hp6655a import HP6655ASim
+
+    sim = HP6645ASim()
+    sim.errors.append('-420,"Query UNTERMINATED"')  # left over from before, as on the bench
+    psu = HP6645A(sim)
+    psu.connect()
+    psu.set_voltage(5)  # not failed by the old error: connect cleared it
+    sim.output = True
+    psu.connect()
+    assert sim.output is True  # *CLS leaves the output alone
+
+    with pytest.raises(CommandError, match="not as a 664xA supply"):
+        HP6645A(HP6655ASim()).connect()
+
+    class CompatibilityLanguage(HP6645ASim):
+        def handle(self, line):
+            return "ID HP6645A" if line.strip() == "ID?" else None  # no *IDN? there
+
+    with pytest.raises(CommandError, match="compatibility language.*SYST:LANG TMSL"):
+        HP6645A(CompatibilityLanguage()).connect()
+
+    class Silent(HP6645ASim):
+        def handle(self, line):
+            return None
+
+    with pytest.raises(CommandError, match="does not answer"):
+        HP6645A(Silent()).connect()
+
+
 # --- HP 3478A --------------------------------------------------------------------------
 def test_3478a_reading_format():
     from benchloom_plugin_hp.hp3478a import format_reading  # loaded by the registry
