@@ -308,9 +308,10 @@ class DeviceTypePicker(QWidget):
         self.empty_label.setVisible(not any_shown)
         if not filtering and self._current in self.items:
             self._reveal(self.items[self._current])
-        # the type picked is always one in view: the first match, if the filter hid it
+        # the type picked is always one in view: the first match, if the filter hid it;
+        # none is picked before the dialog picks its own, or that one's group would open
         shown = self.visible_ids()
-        if shown and self._current not in shown:
+        if shown and self._current is not None and self._current not in shown:
             self.set_current(shown[0])
 
     def visible_ids(self) -> list[str]:

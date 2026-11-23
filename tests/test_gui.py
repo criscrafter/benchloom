@@ -627,6 +627,19 @@ def test_device_picker_groups_official_and_third_party_by_manufacturer(app):
     assert picker.items["acme.gizmo"].parent() is third_makers["ACME instruments"]
     # the dialog starts on the demo supply, and a new device starts with its type
     assert dialog.device_type() == "demo.psu" and dialog.config().device == "demo.psu"
+    # only the demo supply's group is open, not also the first manufacturer's
+    demo = picker.items["demo.psu"].parent()
+    assert [g for g in (official.child(i) for i in range(official.childCount()))
+            if g.isExpanded()] == [demo]
+
+
+def test_device_picker_opens_only_the_edited_device_types_group(app):
+    dialog = DeviceDialog(PluginRegistry.default(), set(),
+                          DeviceConfig("eload", "kunkin.kp184", "sim://"))
+    official = dialog.type_picker.sections["official"]
+    opened = [official.child(i) for i in range(official.childCount())
+              if official.child(i).isExpanded()]
+    assert opened == [dialog.type_picker.items["kunkin.kp184"].parent()]
 
 
 def test_device_picker_search_finds_and_picks(app):
