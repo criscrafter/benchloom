@@ -78,7 +78,8 @@ reference example. For a driver to be merged it needs:
   `tests/` that use it.
 - **Output safety:** sources and loads switch their output off in `close()`
   unless the device entry says `leave_output_on = true`.
-- **Honest notes** in `docs/INSTRUMENTS.md`: what was tried on real hardware
+- **Honest notes** on the device's own page in `docs/instruments/` (and a row in
+  the table of `docs/INSTRUMENTS.md`): what was tried on real hardware
   (model, firmware, connection) and what was only written from the manual.
 - **Checked settings:** when an instrument silently clamps or ignores a value,
   read it back and raise a `CommandError` that says what happened.

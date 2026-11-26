@@ -1,0 +1,19 @@
+/* "Tried on hardware" badges in the instrument table (docs/INSTRUMENTS.md) */
+.bl-tested {
+  display: inline-block;
+  min-width: 3.6em;
+  margin-right: 0.4em;
+  padding: 0 0.5em;
+  border-radius: 0.6em;
+  font-size: 0.85em;
+  font-weight: 600;
+  text-align: center;
+}
+.bl-tested.yes    { background: #2e7d3226; color: #2e7d32; }
+.bl-tested.partly { background: #b26a0026; color: #a15c00; }
+.bl-tested.no     { background: #75757526; color: #616161; }
+[data-md-color-scheme="slate"] .bl-tested.yes    { color: #81c784; }
+[data-md-color-scheme="slate"] .bl-tested.partly { color: #ffb74d; }
+[data-md-color-scheme="slate"] .bl-tested.no     { color: #bdbdbd; }
+.md-typeset td:has(> .bl-tested) { min-width: 14em; }
+.md-typeset tr:has(.bl-tested) td:nth-child(3) code { white-space: nowrap; }
