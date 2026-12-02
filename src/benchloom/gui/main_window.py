@@ -918,6 +918,7 @@ class MainWindow(QMainWindow):
             script.write_text(self.editor.toPlainText(), encoding="utf-8")
             self.editor.document().setModified(False)
         else:
+            self.graph.commit_edits()
             script.write_text(json.dumps(self.graph.to_graph(), indent=1), encoding="utf-8")
             self.graph.modified = False
         try:
@@ -991,6 +992,7 @@ class MainWindow(QMainWindow):
     def _compile(self) -> str | None:
         """Compile the graph; on a problem, mark the node and return None."""
         self.graph.mark_error(None)
+        self.graph.commit_edits()
         try:
             code, self._line_map = compile_graph(self.graph.to_graph(), self.graph.catalog)
             return code
