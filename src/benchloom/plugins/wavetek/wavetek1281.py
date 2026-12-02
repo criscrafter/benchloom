@@ -13,7 +13,7 @@ handbook advises against internal triggers under bus control (p. 5-68), and take
 each reading with X?, which is *TRG;RDG? (p. 5-69).
 
 Where the handbook disagrees with itself, the driver allows only what all of its
-statements agree on; the disagreements are listed in docs/INSTRUMENTS.md.
+statements agree on; the disagreements are listed in docs/instruments/wavetek-1281.md.
 """
 
 from __future__ import annotations

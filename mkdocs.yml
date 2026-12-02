@@ -45,7 +45,33 @@ nav:
       - Visual tests: visual-tests.md
       - Front panel: front-panel.md
       - Command line: command-line.md
-  - Instruments: INSTRUMENTS.md
+  - Instruments:
+      - Overview: INSTRUMENTS.md
+      - Connecting instruments: instruments/connections.md
+      - Power supplies and loads:
+          - HP 6645A and 6655A: instruments/hp-664xa-665xa.md
+          - HP 6632A, 6633A and 6634A: instruments/hp-6632a-6633a-6634a.md
+          - Kunkin KP184: instruments/kunkin-kp184.md
+          - Chroma 6404: instruments/chroma-6404.md
+      - Meters:
+          - HP 3478A: instruments/hp-3478a.md
+          - Keysight 3458A: instruments/keysight-3458a.md
+          - Keysight 34420A: instruments/keysight-34420a.md
+          - Fluke 8508A: instruments/fluke-8508a.md
+          - Wavetek 1281: instruments/wavetek-1281.md
+          - Wavetek 4950: instruments/wavetek-4950.md
+          - Digitek DT-4000ZC: instruments/digitek-dt4000zc.md
+          - Agilent 34970A: instruments/agilent-34970a.md
+      - Counters:
+          - HP 53131A / 53132A: instruments/hp-53131a.md
+          - HP 5384A / 5385A: instruments/hp-5384a.md
+          - HP 5334A / 5334B: instruments/hp-5334a.md
+      - Scopes and generators:
+          - Hantek DSO5102P: instruments/hantek-dso5000p.md
+          - Feeltech FY6900: instruments/feeltech-fy6900.md
+      - Generic and demo:
+          - Generic instruments: instruments/generic.md
+          - Demo power supply: instruments/demo-psu.md
   - Plugins:
       - Writing a plugin: writing-plugins.md
       - The plugin registry: plugin-registry.md
@@ -54,6 +80,9 @@ nav:
       - Roadmap: PLAN.md
       - Changelog: changelog.md
       - Licence: licence.md
+
+extra_css:
+  - stylesheets/extra.css
 
 markdown_extensions:
   - admonition
