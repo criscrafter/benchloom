@@ -100,7 +100,11 @@ def archive_name(info: PluginInfo) -> str:
 def export(source: Path, target: Path) -> PluginInfo:
     """Pack the plugin folder ``source`` into the .zip ``target``, as Install from .zip
     and the online list expect it: one folder named after the plugin id, holding
-    plugin.toml and the plugin's files (without caches)."""
+    plugin.toml and the plugin's files (without caches, and without the plugin
+    creator's hardware log: it holds the instruments' serial numbers and the
+    connections they were tried on)."""
+    from .hardware_log import LOG_NAME
+
     folder = find_plugin_folder(Path(source))
     info = check_plugin(folder)
     top = re.sub(r"[^\w.-]", "_", info.id)
@@ -108,6 +112,8 @@ def export(source: Path, target: Path) -> PluginInfo:
     for path in sorted(folder.rglob("*")):
         rel = path.relative_to(folder)
         if any(part == "__pycache__" or part.startswith(".git") for part in rel.parts):
+            continue
+        if rel.as_posix() == LOG_NAME:
             continue
         if path.is_file() and path.suffix != ".pyc":
             files.append((path, f"{top}/{rel.as_posix()}"))

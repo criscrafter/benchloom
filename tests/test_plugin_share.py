@@ -21,11 +21,13 @@ def test_export_makes_a_zip_that_installs(tmp_path):
     (folder / ".git" / "HEAD").write_text("ref", encoding="utf-8")
     (folder / "docs").mkdir()
     (folder / "docs" / "notes.md").write_text("hi", encoding="utf-8")
+    (folder / "hardware-log.jsonl").write_text('{"idn": "ACME,1,SN123,1"}\n', encoding="utf-8")
 
     info = plugin_install.export(folder, tmp_path / "out" / "acme.zip")
     assert info.id == "acme" and info.path == tmp_path / "out" / "acme.zip"
     with zipfile.ZipFile(info.path) as zf:
-        # one folder named after the id, whatever the source folder is called; no caches
+        # one folder named after the id, whatever the source folder is called; no caches,
+        # and not the creator's hardware log (serial numbers, connections)
         assert sorted(zf.namelist()) == ["acme/docs/notes.md", "acme/meter.py",
                                          "acme/plugin.toml"]
     assert not (tmp_path / "out" / "acme.zip.part").exists()
