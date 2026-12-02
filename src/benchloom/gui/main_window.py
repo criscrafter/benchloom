@@ -11,7 +11,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QSettings, Qt, QUrl
+from PySide6.QtCore import QSettings, Qt, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout,
@@ -39,7 +39,7 @@ from .plot import PlotPanel
 from .runs import RunsPanel
 from .table import DataTable
 from .waveforms import WaveformPanel
-from .plugins import PluginManagerDialog
+from .plugins import PluginManagerDialog, move_to_trash as plugins_move_to_trash
 from .runner import RunController
 from .settings import (  # noqa: F401
     GuiSettings, SettingsDialog, app_settings, default_projects_dir,
@@ -735,8 +735,7 @@ class MainWindow(QMainWindow):
     def move_to_trash(path: str) -> bool:
         """Move a folder to the Recycle Bin (the trash elsewhere), never deleting it
         for good."""
-        ok, _ = QFile.moveToTrash(path)
-        return bool(ok)
+        return plugins_move_to_trash(path)
 
     def _project_moved(self, old: str, new: Path) -> None:
         """A project got another folder: keep its place in the recent list, its plot

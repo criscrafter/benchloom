@@ -28,8 +28,13 @@ STATUS = {"enabled": "On", "disabled": "Switched off",
           "replaced": "Not used: a plugin with the same id is loaded after it"}
 
 
-def move_to_trash(path: Path) -> bool:
-    return QFile.moveToTrash(str(path))[0] if hasattr(QFile, "moveToTrash") else False
+def move_to_trash(path: str | Path) -> bool:
+    """Move a file or folder to the Recycle Bin (the trash elsewhere), never deleting
+    it for good. PySide6 gives back a plain bool here, PyQt a (bool, path) pair."""
+    if not hasattr(QFile, "moveToTrash"):
+        return False
+    result = QFile.moveToTrash(str(path))
+    return bool(result[0] if isinstance(result, tuple) else result)
 
 
 class CopyPluginDialog(QDialog):

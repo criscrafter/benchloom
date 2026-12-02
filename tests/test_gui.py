@@ -338,6 +338,38 @@ def test_recent_click_selects_and_buttons_act(app, tmp_path, monkeypatch):
     window.close()
 
 
+def test_delete_recent_leaves_the_list_at_once(app, tmp_path, monkeypatch):
+    """PySide6's QFile.moveToTrash gives back a plain bool: the deleted project must
+    leave the welcome list right away, not only after a restart."""
+    import shutil
+
+    from benchloom.gui import main_window as main_window_module
+    from benchloom.gui import plugins as plugins_module
+
+    gone = create_project(tmp_path / "gone")
+    kept = create_project(tmp_path / "kept")
+    window = make_window(tmp_path)
+    window.settings.setValue("recent", [str(gone.path), str(kept.path)])
+    window.settings.setValue("pinned", [str(gone.path)])
+    window._set_project(None)
+
+    class FakeQFile:  # trashes like PySide6 does, without filling the real Recycle Bin
+        @staticmethod
+        def moveToTrash(path):
+            shutil.rmtree(path)
+            return True
+
+    monkeypatch.setattr(plugins_module, "QFile", FakeQFile)
+    monkeypatch.setattr(main_window_module.QMessageBox, "question",
+                        lambda *a, **k: main_window_module.QMessageBox.StandardButton.Yes)
+    _select_recent(window, gone.path)
+    window.delete_selected_recent()
+    assert not gone.path.exists()
+    assert _recent_paths(window) == [str(kept.path)]
+    assert window._pinned() == []
+    window.close()
+
+
 def test_recent_pin_duplicate_and_show_folder(app, tmp_path, monkeypatch):
     from benchloom.gui import main_window as main_window_module
 
