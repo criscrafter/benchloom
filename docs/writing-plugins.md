@@ -385,6 +385,130 @@ def __init__(self, load_ohms="10", **options):
     self.load_ohms = float(load_ohms)
 ```
 
+## Commands without Python
+
+Many instruments only need "send this" and "ask that". Such a device can list
+its commands in `plugin.toml` instead of a driver: give it a `protocol` and one
+`[[device.command]]` entry per command. Benchloom builds the driver from them,
+and a simulator too if the device names none.
+
+```toml
+[[device]]
+id = "ps3005"
+name = "ACME PS-3005 power supply"
+protocol = "scpi"                  # scpi, line, binary or modbus
+category = "psu"
+transports = ["serial", "sim"]
+identity = "ACME,PS-3005,SIM,1.0"  # what the built-in simulator answers to *IDN?
+on_close = { command = "set_output", args = [false] }   # run when a test ends
+
+[[device.command]]
+name = "set_voltage"
+doc = "Set the output voltage"
+write = "VOLT {volts:.3f}"
+param = [{ name = "volts", unit = "V", min = 0, max = 30 }]
+
+[[device.command]]
+name = "set_output"
+write = "OUTP {on}"
+param = [{ name = "on", type = "boolean" }]   # sent as ON / OFF
+
+[[device.command]]
+name = "measure_voltage"
+query = "MEAS:VOLT?"
+returns = "number"
+unit = "V"
+```
+
+A command has either `write` (a setting: nothing comes back) or `query` (a
+question: the reply is its result). `{name}` in them is one of the command's
+values or a setting of the device, with an optional Python format such as
+`{volts:.3f}`.
+
+| Key | Meaning |
+|---|---|
+| `name`, `doc` | the command's name in scripts and its description |
+| `write` / `query` | what is sent |
+| `reply` | what the reply looks like, with `{value}` where the result is: `"T={value}C"`. Without it the whole reply is the result |
+| `returns` | `number`, `integer`, `boolean` or `text` (a query returns text if it does not say) |
+| `unit` | the unit of the result |
+| `values` | replies that stand for a choice: `{ front = "FRON", rear = "REAR" }` returns `"front"` for `FRON` |
+| `true`, `false` | what the instrument answers for on and off, if not `ON`/`1` and `OFF`/`0` |
+| `scale` | the result is what was read divided by this |
+| `sim` | what the built-in simulator answers, from what was set: `"{volts}"` |
+
+Each value (`param`) has a `name`, a `type` (`number` if not given), and
+optionally `unit`, `min`, `max`, `choices` or `values` (each choice and what is
+sent for it), `true` and `false` (what is sent for a boolean), `scale` (what is
+sent is the value times this: 1000 for volts sent as millivolts), `doc` and a
+`default`, which makes the value optional.
+
+**Protocols**
+
+- `scpi`: lines of text; after each `write`, `SYST:ERR?` is asked, so a
+  rejected command fails at once. The device also gets `idn`, `reset` and the
+  other commands of every SCPI instrument. Booleans are sent as `ON` / `OFF`.
+- `line`: lines of text with no error check, for Arduino sketches and older
+  instruments. Booleans are sent as `1` / `0`.
+- `binary`: frames of hex bytes. A field is `{name:format}` with a format of
+  `u8`, `i8`, `u16be`, `u16le`, `i16be`, `i16le`, `u32be`, `u32le`, `i32be`,
+  `i32le`, `f32be` or `f32le`; `{sum8}`, `{xor8}`, `{crc16}` (Modbus order, low
+  byte first) and `{crc16be}` are checksums over all bytes before them. A query
+  needs a `reply` with one `{value:format}`; in a reply, `??` stands for any
+  byte. A write may have a `reply` too, which is then read and checked.
+
+  ```toml
+  [[device.command]]
+  name = "get_current"
+  query = "AA 02 {sum8}"
+  reply = "AA 82 {value:u16be} {sum8}"
+  returns = "number"
+  scale = 1000
+  ```
+- `modbus`: Modbus RTU registers. A command gives a `register` and a `format`
+  (`u16`, `i16`, `u32`, `i32` or `f32`; 32-bit values high word first). With
+  `returns` it reads the register (`input = true` for an input register),
+  without it writes its one value. The slave address is the device's `address`
+  setting (1 if not given).
+
+**The built-in simulator** keeps what a `write` sent. For SCPI, `VOLT?`
+answers what `VOLT` set; any query can say what it answers with `sim`. A Modbus
+simulator keeps every register written. Other queries answer 0, off, or the
+first of their `values`. That is enough to try a test without the instrument,
+but not a check of the commands: try them on the instrument.
+
+**Together with Python:** a device can have a `driver` and data commands. The
+data commands are added to the Python class, and replace its commands of the
+same name; its other methods stay. `on_close` also works for a Python driver
+alone.
+
+**Copying a plugin:** in Plugins, **Copy…** copies one device of any plugin,
+built-in ones too, into a plugin of its own and opens it in the plugin creator.
+The copy has the device's entry (all its models) and the files it needs: the
+modules of its driver and simulator, the plugin modules they import with
+relative imports (`from .common import ...`), and every file that is not Python.
+If a module imports in a way that cannot be followed (such as `importlib`), every
+file of the plugin is copied. While the original is installed too, a copy is
+found by the same `*IDN?` reply, so discovery lists both. Simple Python commands become data commands on the way:
+
+- in a SCPI driver, `self.send(f"VOLT {volts:.4f}")`,
+  `self.send("OUTP ON" if on else "OUTP OFF")` and
+  `return self.ask_number("MEAS:VOLT?")`;
+- in other drivers, `self.transport.write(...)`.
+
+Only exact conversions are made: the data command must have the same name,
+values, limits, texts and result type, and send the same lines with the same
+results on a test connection, for every value tried. A command that other code
+uses by name (other than `self.<name>` in the driver itself) stays Python, and so
+does everything else: `self.ask(...)` (its reply keeps leading spaces, a data
+command's does not), an on/off value written straight into an f-string (`True`,
+not `ON`), a driver with its own `send` helper, a command of more than one line.
+
+The creator lists the Python commands as well. Their description, units,
+ranges and choices are changed in the form, which rewrites only their
+`@command(...)` line in the code; their code is on the **Code** page. A copy can
+be opened with **Edit…** again later.
+
 ## Testing
 
 ```python

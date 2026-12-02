@@ -251,12 +251,20 @@ class DeviceTypePicker(QWidget):
     def current_id(self) -> str | None:
         return self._current
 
-    def set_current(self, device_id: str | None) -> None:
+    def set_current(self, device_id: str | None, reveal: bool = True) -> None:
+        """Pick a device type; with ``reveal``, open its group and scroll to it."""
         item = self.items.get(device_id)
-        if item is not None:
-            self._reveal(item)
-            self.tree.setCurrentItem(item)
-            self.tree.scrollToItem(item)
+        if item is None:
+            return
+        if not reveal:
+            # picked, but not selected in the tree: once shown, the tree scrolls to its
+            # current item and that opens the item's group
+            self._current = device_id
+            self.changed.emit()
+            return
+        self._reveal(item)
+        self.tree.setCurrentItem(item)
+        self.tree.scrollToItem(item)
 
     def set_kind(self, kind: str) -> None:
         self.kind_box.setCurrentIndex(max(self.kind_box.findData(kind), 0))
@@ -308,9 +316,10 @@ class DeviceTypePicker(QWidget):
         self.empty_label.setVisible(not any_shown)
         if not filtering and self._current in self.items:
             self._reveal(self.items[self._current])
-        # the type picked is always one in view: the first match, if the filter hid it
+        # the type picked is always one in view: the first match, if the filter hid it;
+        # none is picked before the dialog picks its own, or that one's group would open
         shown = self.visible_ids()
-        if shown and self._current not in shown:
+        if shown and self._current is not None and self._current not in shown:
             self.set_current(shown[0])
 
     def visible_ids(self) -> list[str]:
@@ -485,8 +494,11 @@ class DeviceDialog(QDialog):
         if config:
             self.type_picker.set_current(config.device)
             self.name_edit.setText(config.name)
+        elif preset:
+            self.type_picker.set_current(preset.device)
         else:
-            self.type_picker.set_current(preset.device if preset else self._first_type())
+            # a new device starts on a type, but with every group closed
+            self.type_picker.set_current(self._first_type(), reveal=False)
         self.type_picker.changed.connect(self._type_changed)
         self._type_changed()
         if config or preset:

@@ -18,6 +18,8 @@ PASS/FAIL report behind.
   running test.
 - **[Instruments](INSTRUMENTS.md)**: the supported instruments and how to
   connect them.
+- **[Creating a plugin in the GUI](plugin-creator.md)**: your own instrument
+  without Python, tried command by command.
 - **[Writing a plugin](writing-plugins.md)**: a driver for your own instrument.
 
 </div>

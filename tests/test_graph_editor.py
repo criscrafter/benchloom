@@ -334,3 +334,22 @@ def test_operator_list_opens_as_a_normal_menu(app, tmp_path):
     assert node.data["values"]["op"] == "*" and box.currentText() == "*"
     editor.modified = False
     editor.close()
+
+
+def test_typed_value_counts_without_leaving_the_field(app, tmp_path):
+    """Run or Save straight after typing uses the text, not the old value."""
+    project = create_project(tmp_path / "proj", "visual")
+    editor = GraphEditor()
+    editor.load(example_graph(), Catalog(project))
+    node = next(n for n in editor.nodes.values()
+                if any(type(p.widget()).__name__ == "QLineEdit" for p in n.proxies.values()))
+    key = next(k for k, p in node.proxies.items() if type(p.widget()).__name__ == "QLineEdit")
+    field = node.proxies[key].widget()
+    field.setText("7.5")
+    field.textEdited.emit("7.5")  # as if typed; editingFinished has not fired yet
+    editor.modified = False
+    editor.commit_edits()
+    assert node.data["values"][key] in (7.5, "7.5") and editor.modified
+    editor.modified = False
+    editor.commit_edits()  # nothing new typed: nothing changes
+    assert not editor.modified

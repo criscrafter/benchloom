@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.3.0 – Plugin creator, sharing plugins, more HP power supplies
+
+### New
+
+- **Plugin creator:** **Plugins → New plugin…** makes a plugin for an
+  instrument without writing Python. Its pages: **Basics** (the plugin, the
+  device, its protocol, connections and settings), **Commands** (ready-made
+  commands for the kind of device, or your own, with their messages, how the
+  reply is read and the allowed values) and **Safety** (the command that makes
+  a power supply, load or generator safe when a test ends, which these cannot
+  be saved without). **Check** lists what is missing. The documentation has a
+  new page, "Creating a plugin in the GUI".
+- **Try commands on the instrument:** in the plugin creator, **Try it** runs
+  the selected command on a real connection or the simulator and shows what was
+  sent, the raw reply and the value read. Every try goes into
+  `hardware-log.jsonl` in the plugin's folder, and **Suggest from the log**
+  words the plugin's "tried on hardware" line from it.
+- **Copy any plugin:** **Plugins → Copy…** copies one device of any plugin,
+  built-in ones too, into a plugin of your own and opens it in the creator.
+  Simple Python commands become form commands where that is exact; the others
+  stay Python, with their description and limits still changed in the form and
+  their code on the creator's **Code** page. **Edit…** opens a plugin made or
+  copied this way again.
+- **Commands without Python:** a plugin can list its commands as data in
+  `plugin.toml` (`[[device.command]]`) for SCPI, text-line, binary and Modbus
+  instruments, with a simulator that needs no setup. They also work on top of a
+  Python driver, adding commands or replacing its commands of the same name.
+- **Share plugins:** **Share** in the Plugins window saves a plugin as a .zip
+  to send to others (**Save as .zip**), or offers it for **Browse online**
+  (**Submit to the online list**): Benchloom saves the .zip and opens a
+  ready-filled form in the browser, where the file is dragged in. On the
+  command line: `benchloom plugins export` and `benchloom plugins submit`.
+  The .zip leaves out the plugin creator's hardware log, which holds your
+  instruments' serial numbers.
+- **HP 6645A power supply** (`hp.6645a`), on the 6655A's driver with its own
+  limits. Both now have every command of the programming guide but
+  calibration: triggered voltage and current, saved states, protection delay,
+  latched faults, display text, the output relay option and the digital port.
+  On connect they check the model and point out a supply left in the
+  compatibility language. Tried on a 6645A and a 6655A.
+- **HP 6634A power supply** (`hp.6634a`), with its own HP-IB commands, two
+  quadrants and negative current when sinking. Tried on a 6634A. The **HP
+  6632A and 6633A** (`hp.6632a`, `hp.6633a`) use the same driver with their
+  ranges from the manual; not tried on hardware yet.
+- **Models in plugins:** one driver can serve several models that differ only
+  in their limits (`[[device.model]]` in `plugin.toml`, `MODELS` in the
+  driver); each model is its own device type.
+- **Instrument pages:** the instruments documentation is an overview table
+  with a page per instrument, and a page on connecting them.
+
+### Changed
+
+- The online plugin list moved to its own repository,
+  [Benchloom-Plugin-Registry](https://github.com/criscrafter/Benchloom-Plugin-Registry).
+  Submissions are checked automatically there and listed once a maintainer
+  approved them; nobody has to host files or edit JSON any more.
+- **Find devices** recognizes the HP 53131A and 53132A counters by the model in
+  their `*IDN?` reply, whichever maker it names, and the HP 6641A–6645A and
+  6651A–6655A supplies.
+- **Add device** starts with every group of device types closed, instead of
+  opening the first one.
+
+### Fixed
+
+- Deleting a project from the welcome list moved it to the Recycle Bin but
+  left it listed until a restart; removing a plugin and deleting a run failed
+  the same way.
+- **Visual tests:** a value typed into a node and not left yet was ignored by
+  **Run** and **Save**. Panning with the middle mouse button no longer stutters
+  with display scaling, and moved nodes no longer leave lines behind.
+
 ## 0.2.2 – Find devices, Align 0 in the plot, Linux download
 
 ### New

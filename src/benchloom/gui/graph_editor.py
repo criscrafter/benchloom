@@ -192,6 +192,7 @@ class NodeItem(QGraphicsItem):
         self.running = False
         self.pins: dict[tuple[str, str, bool], PinItem] = {}
         self.proxies: dict[str, QGraphicsProxyWidget] = {}
+        self._typing: dict[str, str] = {}  # fields typed in and not left yet: key -> type
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable
                       | QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
                       | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
@@ -277,6 +278,7 @@ class NodeItem(QGraphicsItem):
             widget.setPlaceholderText(format_value(item.default))
             widget.setFixedSize(self.edit_w, 22)
             widget.editingFinished.connect(lambda k=key, t=kind, w=widget: self._edited(k, t, w))
+            widget.textEdited.connect(lambda _text, k=key, t=kind: self._typing.__setitem__(k, t))
         widget.setFont(self.editor.node_font)
         proxy = QGraphicsProxyWidget(self)
         proxy.setWidget(widget)
@@ -288,8 +290,14 @@ class NodeItem(QGraphicsItem):
             value = parse_value(widget.text(), kind)
         except ValueError:
             value = self.data["values"].get(key)  # not a number: put the old value back
+        self._typing.pop(key, None)
         widget.setText(format_value(value))
         self._set_value(key, value)
+
+    def commit_edits(self) -> None:
+        """Take over text typed into a value field that has not been left yet."""
+        for key, kind in list(self._typing.items()):
+            self._edited(key, kind, self.proxies[key].widget())
 
     def _set_value(self, key: str, value) -> None:
         values = self.data["values"]
@@ -313,7 +321,9 @@ class NodeItem(QGraphicsItem):
 
     # --- painting -----------------------------------------------------------
     def boundingRect(self) -> QRectF:
-        return QRectF(-2, -2, self.w + 4, self.h + 4)
+        # Room for the widest border (3 px) plus its antialiasing, so moving a node
+        # repaints everything it drew and leaves no trace behind.
+        return QRectF(-4, -4, self.w + 8, self.h + 8)
 
     def paint(self, painter: QPainter, option, widget=None) -> None:
         editor = self.editor
@@ -571,6 +581,13 @@ class GraphEditor(QGraphicsView):
         ]
         wires.sort(key=lambda w: (w["from"], w["to"]))
         return {"version": GRAPH_VERSION, "nodes": nodes, "wires": wires + self._orphan_wires}
+
+    def commit_edits(self) -> None:
+        """Use what is typed in a value field even if the field still has the focus,
+        e.g. when Run or Save is pressed straight after typing."""
+        for item in self.nodes.values():
+            item.commit_edits()
+        self.scene().setFocusItem(None)  # leave the value editor
 
     def notify_changed(self) -> None:
         if not self._loading:
@@ -845,6 +862,7 @@ class GraphEditor(QGraphicsView):
         self._home = False
         if event.button() == Qt.MouseButton.MiddleButton:
             self._pan_from = event.position()
+            event.accept()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             return
         if (event.button() == Qt.MouseButton.LeftButton
@@ -854,10 +872,15 @@ class GraphEditor(QGraphicsView):
 
     def mouseMoveEvent(self, event) -> None:
         if self._pan_from is not None:
+            # Scroll by whole pixels only and keep the rest for the next move: with
+            # display scaling the mouse moves in fractions of a pixel, and dropping
+            # those made slow pans stutter or not move at all.
             delta = event.position() - self._pan_from
-            self._pan_from = event.position()
-            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - int(delta.x()))
-            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - int(delta.y()))
+            dx, dy = round(delta.x()), round(delta.y())
+            self._pan_from += QPointF(dx, dy)
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - dx)
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - dy)
+            event.accept()
             return
         super().mouseMoveEvent(event)
 
@@ -884,7 +907,12 @@ class GraphEditor(QGraphicsView):
         super().changeEvent(event)
 
     def drawBackground(self, painter: QPainter, rect: QRectF) -> None:
-        painter.fillRect(rect, self.canvas_color)
+        # Without antialiasing: a fractional rect would get soft edges, which show as
+        # dark lines where a moved node was repainted.
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.fillRect(rect.adjusted(-1, -1, 1, 1), self.canvas_color)
+        painter.restore()
         dot = QColor(self.text_color)
         dot.setAlpha(45)
         painter.setPen(QPen(dot, 2))

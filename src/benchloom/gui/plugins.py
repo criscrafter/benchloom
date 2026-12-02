@@ -11,13 +11,14 @@ from pathlib import Path
 from PySide6.QtCore import QFile, Qt, QTimer, QUrl
 from PySide6.QtGui import QBrush, QColor, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
+    QHeaderView,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
     QScrollArea, QSizePolicy, QSplitter, QTextBrowser, QTextEdit, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
 )
 
-from .. import plugin_index, plugin_install
+from .. import plugin_creator, plugin_index, plugin_install
 from ..config import AppConfig, user_plugin_dir
 from ..plugin import SOURCES, DeviceSpec, PluginError, PluginInfo, PluginRegistry
 
@@ -27,8 +28,74 @@ STATUS = {"enabled": "On", "disabled": "Switched off",
           "replaced": "Not used: a plugin with the same id is loaded after it"}
 
 
-def move_to_trash(path: Path) -> bool:
-    return QFile.moveToTrash(str(path))[0] if hasattr(QFile, "moveToTrash") else False
+def move_to_trash(path: str | Path) -> bool:
+    """Move a file or folder to the Recycle Bin (the trash elsewhere), never deleting
+    it for good. PySide6 gives back a plain bool here, PyQt a (bool, path) pair."""
+    if not hasattr(QFile, "moveToTrash"):
+        return False
+    result = QFile.moveToTrash(str(path))
+    return bool(result[0] if isinstance(result, tuple) else result)
+
+
+class CopyPluginDialog(QDialog):
+    """Asks what a copy of a plugin is called, and which of its devices it takes."""
+
+    def __init__(self, info: PluginInfo, taken: set[str], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Copy {info.name}")
+        self.taken = taken
+        self.device = QComboBox()
+        for dev in info.devices:
+            self.device.addItem(dev.name, dev.id.split(".", 1)[1])
+        self.name = QLineEdit(f"{info.name} (my copy)")
+        self.plugin_id = QLineEdit(self._free_id(f"{info.id}_mine"))
+        form = QFormLayout()
+        form.addRow("Device", self.device)
+        form.addRow("Name of the copy", self.name)
+        form.addRow("Id of the copy", self.plugin_id)
+        hint = QLabel(
+            "The copy is a plugin of its own, with the device and every file of the "
+            "plugin. Simple commands become fields you can change; the others stay Python "
+            "code, which the plugin creator shows too. Nothing is written until you save "
+            "it in the plugin creator.")
+        hint.setWordWrap(True)
+        hint.setEnabled(False)
+        self.error = QLabel()
+        self.error.setStyleSheet(f"color: {ERROR_COLOR.name()}")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(hint)
+        layout.addWidget(self.error)
+        layout.addWidget(buttons)
+        self.resize(520, 0)
+
+    def _free_id(self, base: str) -> str:
+        candidate, n = base, 2
+        while candidate in self.taken:
+            candidate, n = f"{base}{n}", n + 1
+        return candidate
+
+    def problem(self) -> str:
+        import re
+        new_id = self.plugin_id.text().strip()
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", new_id):
+            return "Id: lower-case letters, digits and _, starting with a letter"
+        if new_id in self.taken:
+            return f"There is already a plugin with the id '{new_id}'"
+        if not self.name.text().strip():
+            return "The name is missing"
+        return ""
+
+    def accept(self) -> None:
+        problem = self.problem()
+        if problem:
+            self.error.setText(problem)
+            return
+        super().accept()
 
 
 class _Field(QLineEdit):
@@ -271,6 +338,27 @@ class PluginManagerDialog(QDialog):
         hint.setWordWrap(True)
         hint.setEnabled(False)
 
+        self.new_button = QPushButton("New plugin…")
+        self.new_button.setToolTip("Make a plugin in the plugin creator, without Python")
+        self.new_button.clicked.connect(self.new_plugin)
+        self.edit_button = QPushButton("Edit…")
+        self.edit_button.setToolTip("Change a plugin made with the plugin creator, or a copy")
+        self.edit_button.clicked.connect(self.edit_selected)
+        self.copy_button = QPushButton("Copy…")
+        self.copy_button.setToolTip("Copy a plugin, built-in ones too, to change it in the "
+                                    "plugin creator")
+        self.copy_button.clicked.connect(self.copy_selected)
+        self.share_button = QPushButton("Share")
+        share_menu = QMenu(self.share_button)
+        self.export_action = share_menu.addAction("Save as .zip…", self.export_selected)
+        self.export_action.setToolTip("Save the plugin as one file, to send to others; "
+                                      "they install it with Install from .zip")
+        self.submit_action = share_menu.addAction("Submit to the online list…",
+                                                  self.submit_selected)
+        self.submit_action.setToolTip("Offer the plugin for Browse online: it is reviewed "
+                                      "before it is listed")
+        share_menu.setToolTipsVisible(True)
+        self.share_button.setMenu(share_menu)
         self.browse_button = QPushButton("Browse online…")
         self.browse_button.clicked.connect(self.browse_online)
         self.install_folder_button = QPushButton("Install from folder…")
@@ -282,8 +370,9 @@ class PluginManagerDialog(QDialog):
         self.remove_button.clicked.connect(self.remove_selected)
         self.open_button.clicked.connect(self.open_user_folder)
         buttons = QHBoxLayout()
-        for button in (self.browse_button, self.install_folder_button, self.install_zip_button,
-                       self.remove_button):
+        for button in (self.new_button, self.edit_button, self.copy_button, self.share_button,
+                       self.browse_button,
+                       self.install_folder_button, self.install_zip_button, self.remove_button):
             buttons.addWidget(button)
         buttons.addStretch()
         buttons.addWidget(self.open_button)
@@ -373,12 +462,81 @@ class PluginManagerDialog(QDialog):
         data = item.data(0, Qt.ItemDataRole.UserRole) if item else None
         self.remove_button.setEnabled(isinstance(data, PluginInfo)
                                       and plugin_install.is_removable(data))
+        reason = self.not_editable(data) if isinstance(data, PluginInfo) else "Select a plugin"
+        self.edit_button.setEnabled(not reason)
+        self.edit_button.setToolTip(reason or "Change this plugin in the plugin creator")
+        copyable = isinstance(data, PluginInfo) and bool(data.devices)
+        self.copy_button.setEnabled(copyable)
+        shareable = isinstance(data, PluginInfo) and data.source != "built-in"
+        self.share_button.setEnabled(shareable)
+        self.share_button.setToolTip(
+            "Save this plugin as a .zip, or submit it to the online list" if shareable
+            else "Built-in plugins come with Benchloom; copy one to share your own version"
+            if isinstance(data, PluginInfo) else "Select a plugin")
         if isinstance(data, tuple):
             self.details.show_broken(*data)
         elif isinstance(data, PluginInfo):
             self.details.show_plugin(data, self.registry.status(data))
         else:
             self.details.clear()
+
+    # --- the plugin creator ---------------------------------------------------
+    @staticmethod
+    def not_editable(info: PluginInfo) -> str:
+        """Why the plugin creator cannot change ``info``, or "" if it can."""
+        if info.source != "user":
+            return "Only installed plugins can be changed; copy this one to change it"
+        try:
+            plugin_creator.open_plugin(Path(info.path))
+        except PluginError as exc:
+            return str(exc)
+        return ""
+
+    def new_plugin(self) -> None:
+        self._run_creator(None, None)
+
+    def edit_selected(self) -> None:
+        info = self.selected()
+        if info is None or self.not_editable(info):
+            return
+        draft, files = plugin_creator.open_plugin(Path(info.path))
+        self._run_creator(draft, Path(info.path), files)
+
+    def copy_selected(self) -> None:
+        """Copy the selected plugin (one of its devices) and open the copy in the plugin
+        creator; it is written when it is saved there."""
+        from .. import plugin_copy
+        info = self.selected()
+        if info is None or not info.devices:
+            return
+        taken = {i.id for i in self.registry.found} | set(self.registry.plugins)
+        if user_plugin_dir().is_dir():
+            taken |= {p.name for p in user_plugin_dir().iterdir()}
+        ask = CopyPluginDialog(info, taken, self)
+        self.copy_dialog = ask  # for tests
+        if ask.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            copied = plugin_copy.copy_plugin(info, ask.device.currentData(),
+                                             ask.plugin_id.text().strip(),
+                                             ask.name.text().strip())
+        except (PluginError, OSError, SyntaxError) as exc:
+            QMessageBox.warning(self, "Copy plugin", f"Could not copy the plugin: {exc}")
+            return
+        self._run_creator(copied.draft, None, copied.files)
+
+    def _run_creator(self, draft: dict | None, folder: Path | None,
+                     files: dict[str, bytes] | None = None) -> None:
+        from .plugin_creator import PluginCreatorDialog
+        dialog = PluginCreatorDialog(draft, folder, self, files=files)
+        self.creator = dialog  # for tests
+        dialog.exec()
+        saved = dialog.saved_folder
+        dialog.deleteLater()
+        self.creator = None
+        if saved is not None:
+            self.changed = True
+            self.reload(select=str(saved))
 
     # --- install and remove -------------------------------------------------
     def install_from_folder(self) -> None:
@@ -440,6 +598,75 @@ class PluginManagerDialog(QDialog):
             return
         self.changed = True
         self.reload()
+
+    # --- share ---------------------------------------------------------------
+    def _ask_zip_path(self, info: PluginInfo, title: str) -> Path | None:
+        start = Path.home() / plugin_install.archive_name(info)
+        path, _ = QFileDialog.getSaveFileName(self, title, str(start),
+                                              "Plugin archives (*.zip)")
+        if not path:
+            return None
+        return Path(path) if path.lower().endswith(".zip") else Path(path + ".zip")
+
+    def export_selected(self, target: Path | None = None) -> Path | None:
+        """Save the selected plugin as a .zip. Returns where, or None."""
+        info = self.selected()
+        if info is None or info.source == "built-in":
+            return None
+        target = target or self._ask_zip_path(info, "Save plugin as .zip")
+        if target is None:
+            return None
+        try:
+            plugin_install.export(Path(info.path), target)
+        except (PluginError, OSError) as exc:
+            QMessageBox.warning(self, "Save plugin", f"Could not save the plugin: {exc}")
+            return None
+        return target
+
+    def submit_selected(self, target: Path | None = None, confirm: bool = True) -> str | None:
+        """Save the selected plugin as a .zip and open the submission form in the
+        browser, where the .zip is attached. Returns the form's address, or None."""
+        title = "Submit to the online list"
+        info = self.selected()
+        if info is None or info.source == "built-in":
+            return None
+        if confirm:
+            answer = QMessageBox.question(
+                self, title,
+                f"<p>Offer <b>{html.escape(info.name)}</b> {html.escape(info.version)} "
+                "to everyone through <i>Browse online</i>?</p><ol>"
+                "<li>Benchloom saves the plugin as a .zip file.</li>"
+                "<li>A form opens in your browser, already filled in. You need a free "
+                "GitHub account to send it.</li>"
+                "<li>Drag the .zip into the form, say which instruments you tried it "
+                "with, and send it.</li></ol>"
+                "<p>The plugin is reviewed before it is listed; you get the answer on that "
+                "page. For a newer version later, submit it the same way.</p>")
+            if answer != QMessageBox.StandardButton.Yes:
+                return None
+        target = self.export_selected(target)
+        if target is None:
+            return None
+        if target.stat().st_size > plugin_index.MAX_SUBMISSION_BYTES:
+            QMessageBox.warning(
+                self, title,
+                f"{target.name} is larger than "
+                f"{plugin_index.MAX_SUBMISSION_BYTES // (1024 * 1024)} MB, the most GitHub "
+                "takes. Leave out large files the plugin does not need and try again.")
+            return None
+        url = plugin_index.submission_url(info)
+        QDesktopServices.openUrl(QUrl(url))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target.parent)))
+        if confirm:
+            QMessageBox.information(
+                self, title,
+                f"<p>The form is open in your browser, and the folder with "
+                f"<b>{html.escape(target.name)}</b> is open too.</p>"
+                "<p>Drag the file into the form's <i>Plugin file</i> box, fill in the "
+                "rest and press <i>Create</i>.</p>"
+                f"<p>If no browser opened: <a href=\"{html.escape(url)}\">open the "
+                "form</a>.</p>")
+        return url
 
     def browse_online(self) -> None:
         dialog = BrowseDialog(self.registry.found, parent=self)

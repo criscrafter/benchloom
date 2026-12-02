@@ -308,9 +308,14 @@ def test_idn_matching(registry):
     assert [m.device_id for m in match_idn("FLUKE,8508A,123,1.0", registry)] == ["fluke.8508a"]
     assert [m.device_id for m in match_idn("DATRON INSTRUMENTS,1271,1,2", registry)] \
         == ["wavetek.1281"]
+    # the 53131A and 53132A by the model field, whoever made them
+    for reply in ("HEWLETT-PACKARD,53131A,0,3944", "Agilent Technologies,53132A,0,4806"):
+        matches = match_idn(reply, registry)
+        assert [m.device_id for m in matches] == ["hp.53131a"]
+        assert "pattern" in matches[0].reason
     # no pattern, but the model is in a device type's name
-    assert [m.device_id for m in match_idn("HEWLETT-PACKARD,53131A,0,4806", registry)] \
-        == ["hp.53131a"]
+    assert [m.device_id for m in match_idn("HEWLETT-PACKARD,34970A,0,13-2-2", registry)] \
+        == ["hp.34970a"]
     assert match_idn("ACME,X1,0,1", registry) == []
 
 

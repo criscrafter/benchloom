@@ -11,7 +11,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QSettings, Qt, QUrl
+from PySide6.QtCore import QSettings, Qt, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout,
@@ -39,7 +39,7 @@ from .plot import PlotPanel
 from .runs import RunsPanel
 from .table import DataTable
 from .waveforms import WaveformPanel
-from .plugins import PluginManagerDialog
+from .plugins import PluginManagerDialog, move_to_trash as plugins_move_to_trash
 from .runner import RunController
 from .settings import (  # noqa: F401
     GuiSettings, SettingsDialog, app_settings, default_projects_dir,
@@ -735,8 +735,7 @@ class MainWindow(QMainWindow):
     def move_to_trash(path: str) -> bool:
         """Move a folder to the Recycle Bin (the trash elsewhere), never deleting it
         for good."""
-        ok, _ = QFile.moveToTrash(path)
-        return bool(ok)
+        return plugins_move_to_trash(path)
 
     def _project_moved(self, old: str, new: Path) -> None:
         """A project got another folder: keep its place in the recent list, its plot
@@ -919,6 +918,7 @@ class MainWindow(QMainWindow):
             script.write_text(self.editor.toPlainText(), encoding="utf-8")
             self.editor.document().setModified(False)
         else:
+            self.graph.commit_edits()
             script.write_text(json.dumps(self.graph.to_graph(), indent=1), encoding="utf-8")
             self.graph.modified = False
         try:
@@ -992,6 +992,7 @@ class MainWindow(QMainWindow):
     def _compile(self) -> str | None:
         """Compile the graph; on a problem, mark the node and return None."""
         self.graph.mark_error(None)
+        self.graph.commit_edits()
         try:
             code, self._line_map = compile_graph(self.graph.to_graph(), self.graph.catalog)
             return code

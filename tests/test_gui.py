@@ -338,6 +338,38 @@ def test_recent_click_selects_and_buttons_act(app, tmp_path, monkeypatch):
     window.close()
 
 
+def test_delete_recent_leaves_the_list_at_once(app, tmp_path, monkeypatch):
+    """PySide6's QFile.moveToTrash gives back a plain bool: the deleted project must
+    leave the welcome list right away, not only after a restart."""
+    import shutil
+
+    from benchloom.gui import main_window as main_window_module
+    from benchloom.gui import plugins as plugins_module
+
+    gone = create_project(tmp_path / "gone")
+    kept = create_project(tmp_path / "kept")
+    window = make_window(tmp_path)
+    window.settings.setValue("recent", [str(gone.path), str(kept.path)])
+    window.settings.setValue("pinned", [str(gone.path)])
+    window._set_project(None)
+
+    class FakeQFile:  # trashes like PySide6 does, without filling the real Recycle Bin
+        @staticmethod
+        def moveToTrash(path):
+            shutil.rmtree(path)
+            return True
+
+    monkeypatch.setattr(plugins_module, "QFile", FakeQFile)
+    monkeypatch.setattr(main_window_module.QMessageBox, "question",
+                        lambda *a, **k: main_window_module.QMessageBox.StandardButton.Yes)
+    _select_recent(window, gone.path)
+    window.delete_selected_recent()
+    assert not gone.path.exists()
+    assert _recent_paths(window) == [str(kept.path)]
+    assert window._pinned() == []
+    window.close()
+
+
 def test_recent_pin_duplicate_and_show_folder(app, tmp_path, monkeypatch):
     from benchloom.gui import main_window as main_window_module
 
@@ -627,6 +659,22 @@ def test_device_picker_groups_official_and_third_party_by_manufacturer(app):
     assert picker.items["acme.gizmo"].parent() is third_makers["ACME instruments"]
     # the dialog starts on the demo supply, and a new device starts with its type
     assert dialog.device_type() == "demo.psu" and dialog.config().device == "demo.psu"
+    # but nothing is open or selected yet, not even the demo supply, also once shown
+    dialog.show()
+    app.processEvents()
+    assert [g for g in (official.child(i) for i in range(official.childCount()))
+            if g.isExpanded()] == []
+    assert picker.tree.currentItem() is None
+    dialog.close()
+
+
+def test_device_picker_opens_only_the_edited_device_types_group(app):
+    dialog = DeviceDialog(PluginRegistry.default(), set(),
+                          DeviceConfig("eload", "kunkin.kp184", "sim://"))
+    official = dialog.type_picker.sections["official"]
+    opened = [official.child(i) for i in range(official.childCount())
+              if official.child(i).isExpanded()]
+    assert opened == [dialog.type_picker.items["kunkin.kp184"].parent()]
 
 
 def test_device_picker_search_finds_and_picks(app):
