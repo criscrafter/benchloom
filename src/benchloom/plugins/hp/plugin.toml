@@ -129,6 +129,12 @@ transports = ["usbtmc", "prologix", "visa", "sim"]
 default_name = "counter"
 category = "counter"
 
+# "Find devices": the model field of its *IDN? reply (IEEE 488.2: maker, model,
+# serial, firmware), e.g. HEWLETT-PACKARD,53131A,0,3944 for the one on the bench;
+# the maker field is left out, as later units say Agilent
+[device.discovery]
+idn = ',5313[12]A,'
+
 [[device.setting]]
 name = "gate_time"
 label = "Gate time at the start (s)"
