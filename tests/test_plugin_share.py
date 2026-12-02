@@ -53,7 +53,7 @@ def test_the_submission_form_is_filled_in(tmp_path):
     assert fields["template"] == "plugin-submission.yml"
     assert fields["title"] == "Acme & Co 2.0"
     assert fields["plugin-id"] == "acme" and fields["version"] == "2.0"
-    assert fields["devices"] == "\n".join(d.name for d in info.devices)
+    assert "devices" not in fields  # the registry reads them from plugin.toml
     assert plugin_index.DEFAULT_INDEX.startswith(
         "https://raw.githubusercontent.com/criscrafter/Benchloom-Plugin-Registry/main/")
 

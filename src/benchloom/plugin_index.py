@@ -185,13 +185,13 @@ def install(entry: IndexEntry, replace: bool = False,
 
 def submission_url(info: PluginInfo, repo: str = REGISTRY_REPO) -> str:
     """The registry's "Plugin submission" form on GitHub, with what the plugin's
-    manifest says filled in. The .zip is attached there by hand."""
+    manifest says filled in. The .zip is attached there by hand. The devices are
+    not asked for: the registry reads them from the plugin.toml in the .zip."""
     query = urllib.parse.urlencode({
         "template": SUBMISSION_FORM,
         "title": f"{info.name} {info.version}",
         "plugin-id": info.id,
         "version": info.version,
-        "devices": "\n".join(d.name for d in info.devices),
     }, quote_via=urllib.parse.quote)
     return f"{repo}/issues/new?{query}"
 
