@@ -73,6 +73,7 @@ nav:
           - Generic instruments: instruments/generic.md
           - Demo power supply: instruments/demo-psu.md
   - Plugins:
+      - Creating a plugin in the GUI: plugin-creator.md
       - Writing a plugin: writing-plugins.md
       - The plugin registry: plugin-registry.md
   - Safety and security: safety.md
