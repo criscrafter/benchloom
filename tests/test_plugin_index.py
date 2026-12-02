@@ -38,10 +38,11 @@ def entries(*raw):
     return plugin_index.parse_index(json.dumps({"format": 1, "plugins": list(raw)}))
 
 
-def test_the_list_in_the_repository_is_valid():
+def test_the_old_list_in_the_repository_stays_valid():
+    # Benchloom 0.2.2 and older still read registry/index.json here
     path = Path(__file__).parent.parent / "registry" / "index.json"
     assert plugin_index.parse_index(path.read_bytes()) == []
-    assert plugin_index.DEFAULT_INDEX.endswith("/main/registry/index.json")
+    assert plugin_index.DEFAULT_INDEX.endswith("/Benchloom-Plugin-Registry/main/index.json")
 
 
 def test_bad_entries_are_skipped_not_fatal(tmp_path):

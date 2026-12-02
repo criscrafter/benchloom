@@ -2,8 +2,10 @@
 # Copyright (C) 2026 Friedrich-Christer Rosenthal
 """The plugin registry: a list of plugins others wrote, to browse and install.
 
-The list is one JSON file, ``registry/index.json`` in the Benchloom repository,
-changed by pull request. Each entry names where the plugin's .zip is and its
+The list is one JSON file, ``index.json`` in the Benchloom-Plugin-Registry
+repository. Authors submit a plugin's .zip through an issue form there
+(:func:`submission_url`); once it is reviewed, a workflow there hosts the .zip and
+adds the entry. Each entry names where the plugin's .zip is and its
 SHA-256 checksum, so what is installed is exactly the file that was listed: a
 changed download is refused. The plugins themselves are written by others and
 are Python code; the list says where they are, not that they are safe.
@@ -39,7 +41,11 @@ from . import __version__
 from .config import AppConfig
 from .plugin import PluginError, PluginInfo
 
-DEFAULT_INDEX = "https://raw.githubusercontent.com/criscrafter/benchloom/main/registry/index.json"
+REGISTRY_REPO = "https://github.com/criscrafter/Benchloom-Plugin-Registry"
+DEFAULT_INDEX = ("https://raw.githubusercontent.com/criscrafter/Benchloom-Plugin-Registry/"
+                 "main/index.json")
+SUBMISSION_FORM = "plugin-submission.yml"
+MAX_SUBMISSION_BYTES = 25 * 1024 * 1024  # the largest file GitHub takes in an issue
 INDEX_FORMAT = 1
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 MAX_PLUGIN_BYTES = 50 * 1024 * 1024
@@ -175,6 +181,19 @@ def install(entry: IndexEntry, replace: bool = False,
             raise PluginError(f"the download of {entry.name} holds plugin '{info.id}', "
                               f"not '{entry.id}'; it was not installed")
         return plugin_install.install(archive, replace=replace)
+
+
+def submission_url(info: PluginInfo, repo: str = REGISTRY_REPO) -> str:
+    """The registry's "Plugin submission" form on GitHub, with what the plugin's
+    manifest says filled in. The .zip is attached there by hand."""
+    query = urllib.parse.urlencode({
+        "template": SUBMISSION_FORM,
+        "title": f"{info.name} {info.version}",
+        "plugin-id": info.id,
+        "version": info.version,
+        "devices": "\n".join(d.name for d in info.devices),
+    }, quote_via=urllib.parse.quote)
+    return f"{repo}/issues/new?{query}"
 
 
 def make_entry(archive: Path, url: str) -> dict:

@@ -68,6 +68,8 @@ benchloom plugins install rigol           # a listed plugin, by id
 benchloom plugins install my-plugin.zip   # or a folder; --replace to update
 benchloom plugins disable hp              # switch off; enable switches on
 benchloom plugins remove acme             # an installed plugin
+benchloom plugins export acme            # save as acme-<version>.zip; --to PATH
+benchloom plugins submit acme            # the same, plus the online list's form
 benchloom plugins entry my.zip --url URL  # the list entry for a plugin you publish
 ```
 

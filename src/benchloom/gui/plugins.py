@@ -12,7 +12,7 @@ from PySide6.QtCore import QFile, Qt, QTimer, QUrl
 from PySide6.QtGui import QBrush, QColor, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
     QScrollArea, QSizePolicy, QSplitter, QTextBrowser, QTextEdit, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -271,6 +271,17 @@ class PluginManagerDialog(QDialog):
         hint.setWordWrap(True)
         hint.setEnabled(False)
 
+        self.share_button = QPushButton("Share")
+        share_menu = QMenu(self.share_button)
+        self.export_action = share_menu.addAction("Save as .zip…", self.export_selected)
+        self.export_action.setToolTip("Save the plugin as one file, to send to others; "
+                                      "they install it with Install from .zip")
+        self.submit_action = share_menu.addAction("Submit to the online list…",
+                                                  self.submit_selected)
+        self.submit_action.setToolTip("Offer the plugin for Browse online: it is reviewed "
+                                      "before it is listed")
+        share_menu.setToolTipsVisible(True)
+        self.share_button.setMenu(share_menu)
         self.browse_button = QPushButton("Browse online…")
         self.browse_button.clicked.connect(self.browse_online)
         self.install_folder_button = QPushButton("Install from folder…")
@@ -282,7 +293,7 @@ class PluginManagerDialog(QDialog):
         self.remove_button.clicked.connect(self.remove_selected)
         self.open_button.clicked.connect(self.open_user_folder)
         buttons = QHBoxLayout()
-        for button in (self.browse_button, self.install_folder_button, self.install_zip_button,
+        for button in (self.share_button, self.browse_button, self.install_folder_button, self.install_zip_button,
                        self.remove_button):
             buttons.addWidget(button)
         buttons.addStretch()
@@ -373,6 +384,12 @@ class PluginManagerDialog(QDialog):
         data = item.data(0, Qt.ItemDataRole.UserRole) if item else None
         self.remove_button.setEnabled(isinstance(data, PluginInfo)
                                       and plugin_install.is_removable(data))
+        shareable = isinstance(data, PluginInfo) and data.source != "built-in"
+        self.share_button.setEnabled(shareable)
+        self.share_button.setToolTip(
+            "Save this plugin as a .zip, or submit it to the online list" if shareable
+            else "Built-in plugins come with Benchloom; copy one to share your own version"
+            if isinstance(data, PluginInfo) else "Select a plugin")
         if isinstance(data, tuple):
             self.details.show_broken(*data)
         elif isinstance(data, PluginInfo):
@@ -440,6 +457,75 @@ class PluginManagerDialog(QDialog):
             return
         self.changed = True
         self.reload()
+
+    # --- share ---------------------------------------------------------------
+    def _ask_zip_path(self, info: PluginInfo, title: str) -> Path | None:
+        start = Path.home() / plugin_install.archive_name(info)
+        path, _ = QFileDialog.getSaveFileName(self, title, str(start),
+                                              "Plugin archives (*.zip)")
+        if not path:
+            return None
+        return Path(path) if path.lower().endswith(".zip") else Path(path + ".zip")
+
+    def export_selected(self, target: Path | None = None) -> Path | None:
+        """Save the selected plugin as a .zip. Returns where, or None."""
+        info = self.selected()
+        if info is None or info.source == "built-in":
+            return None
+        target = target or self._ask_zip_path(info, "Save plugin as .zip")
+        if target is None:
+            return None
+        try:
+            plugin_install.export(Path(info.path), target)
+        except (PluginError, OSError) as exc:
+            QMessageBox.warning(self, "Save plugin", f"Could not save the plugin: {exc}")
+            return None
+        return target
+
+    def submit_selected(self, target: Path | None = None, confirm: bool = True) -> str | None:
+        """Save the selected plugin as a .zip and open the submission form in the
+        browser, where the .zip is attached. Returns the form's address, or None."""
+        title = "Submit to the online list"
+        info = self.selected()
+        if info is None or info.source == "built-in":
+            return None
+        if confirm:
+            answer = QMessageBox.question(
+                self, title,
+                f"<p>Offer <b>{html.escape(info.name)}</b> {html.escape(info.version)} "
+                "to everyone through <i>Browse online</i>?</p><ol>"
+                "<li>Benchloom saves the plugin as a .zip file.</li>"
+                "<li>A form opens in your browser, already filled in. You need a free "
+                "GitHub account to send it.</li>"
+                "<li>Drag the .zip into the form, say which instruments you tried it "
+                "with, and send it.</li></ol>"
+                "<p>The plugin is reviewed before it is listed; you get the answer on that "
+                "page. For a newer version later, submit it the same way.</p>")
+            if answer != QMessageBox.StandardButton.Yes:
+                return None
+        target = self.export_selected(target)
+        if target is None:
+            return None
+        if target.stat().st_size > plugin_index.MAX_SUBMISSION_BYTES:
+            QMessageBox.warning(
+                self, title,
+                f"{target.name} is larger than "
+                f"{plugin_index.MAX_SUBMISSION_BYTES // (1024 * 1024)} MB, the most GitHub "
+                "takes. Leave out large files the plugin does not need and try again.")
+            return None
+        url = plugin_index.submission_url(info)
+        QDesktopServices.openUrl(QUrl(url))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target.parent)))
+        if confirm:
+            QMessageBox.information(
+                self, title,
+                f"<p>The form is open in your browser, and the folder with "
+                f"<b>{html.escape(target.name)}</b> is open too.</p>"
+                "<p>Drag the file into the form's <i>Plugin file</i> box, fill in the "
+                "rest and press <i>Create</i>.</p>"
+                f"<p>If no browser opened: <a href=\"{html.escape(url)}\">open the "
+                "form</a>.</p>")
+        return url
 
     def browse_online(self) -> None:
         dialog = BrowseDialog(self.registry.found, parent=self)

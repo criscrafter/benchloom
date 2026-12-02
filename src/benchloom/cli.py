@@ -89,6 +89,35 @@ def _install_listed(args, project) -> int:
     return 0
 
 
+def _export(args, matches) -> int:
+    """export / submit: a plugin folder, or the id of a plugin that is not built in."""
+    from . import plugin_index, plugin_install
+
+    if Path(args.target).is_dir():
+        folder = Path(args.target)
+    else:
+        own = [info for info in matches if info.source != "built-in"]
+        if not own:
+            raise PluginError(
+                f"'{args.target}' is a built-in plugin" if matches
+                else f"no plugin with id '{args.target}' (see: benchloom plugins)")
+        folder = Path(own[-1].path)  # the one in use: later sources replace earlier ones
+    info = plugin_install.check_plugin(plugin_install.find_plugin_folder(folder))
+    target = Path(args.to) if args.to else Path.cwd() / plugin_install.archive_name(info)
+    if target.is_dir() or target.suffix.lower() != ".zip":  # a folder, perhaps a new one
+        target = target / plugin_install.archive_name(info)
+    plugin_install.export(folder, target)
+    print(f"Saved {info.name} {info.version} as {target}")
+    if args.action == "submit":
+        if target.stat().st_size > plugin_index.MAX_SUBMISSION_BYTES:
+            raise PluginError(f"{target.name} is larger than "
+                              f"{plugin_index.MAX_SUBMISSION_BYTES // (1024 * 1024)} MB, "
+                              "the most GitHub takes")
+        print("To offer it in the online list, open this form, attach the .zip and send it:")
+        print(plugin_index.submission_url(info))
+    return 0
+
+
 def _plugins(args) -> int:
     from . import plugin_install
     from .config import AppConfig
@@ -126,6 +155,8 @@ def _plugins(args) -> int:
         return 0
     registry = PluginRegistry.default(project, trust_project=True)
     matches = [info for info in registry.found if info.id == args.target]
+    if args.action in ("export", "submit"):
+        return _export(args, matches)
     if not matches:
         raise PluginError(f"no plugin with id '{args.target}' (see: benchloom plugins)")
     if args.action == "remove":
@@ -358,14 +389,20 @@ def main(argv: list[str] | None = None) -> int:
                     "with the same id). search [WORDS]: plugins in the online list. "
                     "install PATH|ID: copy a plugin folder or .zip into the user plugin "
                     "folder, or download a listed plugin. remove/enable/disable ID. "
+                    "export ID|FOLDER [--to PATH]: save a plugin as a .zip to share. "
+                    "submit ID|FOLDER: the same, plus the address of the form that offers "
+                    "it for the online list. "
                     "entry ZIP --url URL: the list entry for a plugin you publish.")
     plugins.add_argument("action", nargs="?", default="list",
                          choices=("list", "search", "install", "remove", "enable", "disable",
-                                  "entry"))
+                                  "export", "submit", "entry"))
     plugins.add_argument("target", nargs="?",
                          help="a path or listed id for install, words for search, a .zip "
-                              "for entry, else a plugin id")
+                              "for entry, a plugin id or folder for export and submit, "
+                              "else a plugin id")
     plugins.add_argument("--url", help="entry: where the .zip will be downloaded from")
+    plugins.add_argument("--to", help="export, submit: the .zip or folder to save to "
+                                      "(default: <id>-<version>.zip here)")
     plugins.add_argument("--replace", action="store_true",
                          help="install over a plugin with the same id")
     plugins.add_argument("--project", help="also include this project's plugins folder")

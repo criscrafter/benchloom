@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Share plugins:** **Share** in the Plugins window saves a plugin as a .zip
+  to send to others (**Save as .zip**), or offers it for **Browse online**
+  (**Submit to the online list**): Benchloom saves the .zip and opens a
+  ready-filled form in the browser, where the file is dragged in. On the
+  command line: `benchloom plugins export` and `benchloom plugins submit`.
+
+### Changed
+
+- The online plugin list moved to its own repository,
+  [Benchloom-Plugin-Registry](https://github.com/criscrafter/Benchloom-Plugin-Registry).
+  Submissions are checked automatically there and listed once a maintainer
+  approved them; nobody has to host files or edit JSON any more.
+
 ## 0.2.2 – Find devices, Align 0 in the plot, Linux download
 
 ### New
