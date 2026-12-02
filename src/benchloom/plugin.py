@@ -530,6 +530,8 @@ class DeviceSpec:
     tested: str = ""  # "yes", "partly" or "no", then ": details"; "" = not stated
     discovery: DiscoverySpec | None = None  # how "Find devices" recognizes it
     model: str = ""  # a key of the driver's MODELS, from a [[device.model]] entry
+    # commands declared as data ([[device.command]]), see benchloom.datacommands
+    data: Any = field(default=None, repr=False)
 
     @property
     def tested_status(self) -> str:
@@ -569,10 +571,33 @@ class DeviceSpec:
             raise PluginError(f"plugin '{self.plugin.id}': device '{self.id}': {exc}") from exc
 
     def load_driver(self) -> type[Device]:
-        return self._load(self.driver)
+        if self.data is None:
+            return self._load(self.driver)
+        if self.data._driver is None:
+            from .datacommands import build_driver, default_base
+            base = self._load(self.driver) if self.driver else default_base(self.data.protocol)
+            defaults = {s.name: s.default for s in self.settings if s.default is not None}
+            name = re.sub(r"\W", "_", self.id)
+            try:
+                self.data._driver = build_driver(base, self.data.protocol, self.data.commands,
+                                                 self.data.on_close, defaults, name)
+            except PluginError as exc:
+                raise PluginError(
+                    f"plugin '{self.plugin.id}': device '{self.id}': {exc}") from exc
+        return self.data._driver
 
     def load_simulator(self) -> type | None:
-        return self._load(self.simulator) if self.simulator else None
+        if self.simulator:
+            return self._load(self.simulator)
+        if self.data is None or not self.data.protocol:
+            return None
+        if self.data._simulator is None:
+            from .datacommands import build_simulator
+            self.data._simulator = build_simulator(
+                self.data.protocol, self.data.commands,
+                self.data.identity or f"Benchloom,{self.name},SIM,0",
+                re.sub(r"\W", "_", self.id) + "_sim")
+        return self.data._simulator
 
 
 def _setting(entry: dict) -> SettingSpec:
@@ -626,6 +651,25 @@ def _models(dev: dict, manifest: Path) -> list[dict]:
     return devices
 
 
+def _data(dev: dict, manifest: Path) -> Any:
+    """The data commands of a device entry, or None for a device with Python only."""
+    if not any(key in dev for key in ("protocol", "command", "on_close")):
+        if "driver" not in dev:
+            raise KeyError("driver")
+        return None
+    from .datacommands import DataDevice, read_commands, read_on_close
+    where = f"{manifest}: device '{dev.get('id')}'"
+    protocol = str(dev.get("protocol", "")).strip().lower()
+    if not protocol and "driver" not in dev:
+        raise PluginError(f"{where}: give a driver (Python) or a protocol for its "
+                          "[[device.command]] entries")
+    settings = tuple(str(s.get("name")) for s in dev.get("setting", ()))
+    return DataDevice(protocol=protocol,
+                      commands=read_commands(dev, protocol, settings, where),
+                      on_close=read_on_close(dev, where),
+                      identity=str(dev.get("identity", "")))
+
+
 def read_manifest(folder: Path) -> PluginInfo:
     manifest = folder / "plugin.toml"
     try:
@@ -646,7 +690,7 @@ def read_manifest(folder: Path) -> PluginInfo:
                         id=f"{info.id}.{dev['id']}",
                         name=dev.get("name", dev["id"]),
                         plugin=info,
-                        driver=dev["driver"],
+                        driver=dev.get("driver", ""),
                         simulator=dev.get("simulator"),
                         transports=tuple(dev.get("transports", ())),
                         description=dev.get("description", ""),
@@ -658,6 +702,7 @@ def read_manifest(folder: Path) -> PluginInfo:
                         tested=_tested(dev, manifest),
                         discovery=_discovery(dev, manifest, dev.get("default_resource", "")),
                         model=str(dev.get("model", "")),
+                        data=_data(dev, manifest),
                     )
                 )
     except KeyError as exc:

@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Friedrich-Christer Rosenthal
+import os
+import tempfile
+
 import pytest
+
+# Test modules build plugin registries when they are imported, before any fixture
+# runs: point them at an empty home too, not at the user's own plugins.
+os.environ["BENCHLOOM_HOME"] = tempfile.mkdtemp(prefix="benchloom_tests_")
+os.environ.pop("PATCHBAY_HOME", None)
 
 
 @pytest.fixture(autouse=True)

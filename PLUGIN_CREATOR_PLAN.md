@@ -68,6 +68,19 @@ Python code (see phase 4).
 - Nothing is turned into data unless the conversion is exact; anything
   uncertain stays Python code.
 
+Done, with these choices (`benchloom/plugin_copy.py`):
+
+- One device is copied (with all its models) into a plugin of its own; the copy
+  is written only when it is saved in the creator.
+- The decorator is rewritten with the standard library's `ast` (positions of the
+  decorator), not `libcst`: no new dependency, and the rest of the file stays
+  byte for byte.
+- `self.ask(...)` is not converted: its reply is not stripped, a data command's
+  is. Each conversion is checked by comparing the command's metadata and the
+  lines it sends on a test connection with the original's.
+- Python drivers run their `connect()` when the Try box connects; a model is
+  chosen there for devices with models.
+
 ## Phase 5 – Finishing
 
 - Check before saving: every value has a range, output-off is set for
