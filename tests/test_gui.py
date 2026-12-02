@@ -659,10 +659,13 @@ def test_device_picker_groups_official_and_third_party_by_manufacturer(app):
     assert picker.items["acme.gizmo"].parent() is third_makers["ACME instruments"]
     # the dialog starts on the demo supply, and a new device starts with its type
     assert dialog.device_type() == "demo.psu" and dialog.config().device == "demo.psu"
-    # only the demo supply's group is open, not also the first manufacturer's
-    demo = picker.items["demo.psu"].parent()
+    # but nothing is open or selected yet, not even the demo supply, also once shown
+    dialog.show()
+    app.processEvents()
     assert [g for g in (official.child(i) for i in range(official.childCount()))
-            if g.isExpanded()] == [demo]
+            if g.isExpanded()] == []
+    assert picker.tree.currentItem() is None
+    dialog.close()
 
 
 def test_device_picker_opens_only_the_edited_device_types_group(app):
