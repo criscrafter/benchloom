@@ -1,7 +1,7 @@
 [plugin]
 id = "hp"
 name = "HP / Agilent / Keysight"
-version = "0.2.0"
+version = "0.3.0"
 description = "Hewlett-Packard and Agilent instruments."
 manufacturer = "HP"
 
@@ -302,3 +302,61 @@ default = 0.3
 min = 0.001
 max = 99.999
 help = "Longer gates give more digits. The counter starts at 0.3 s."
+
+# The 8163A/B, 8164A/B and 8166A/B lightwave mainframes: one driver, the slots per model
+# (MODELS in hp8164.py). The A and B take the same commands (programming guide
+# 08164-90B65), so one device type serves both.
+[[device]]
+driver = "hp8164:HP8164"
+simulator = "hp8164:HP8164Sim"
+transports = ["prologix", "visa", "tcp", "sim"]
+default_name = "optical"
+category = "optical"
+description = """Lightwave mainframe with {slots}, over GPIB (SCPI); the B models also over LAN (`tcp://<address>:5025`, later serial numbers). One device type for the A and the B: they take the same commands. Reads which modules sit in which slot when it connects. Power meters and return loss modules: power, return loss, unit, wavelength, averaging time, range, relative readings, zero. Lasers: on/off, power, wavelength, attenuation. Attenuators: attenuation, offset, wavelength, speed, shutter, output and reference power, power control, zero. Switches: routes. Every command names the slot (and the channel on two-channel modules). Switches off the lasers and closes the shutters a test switched on or opened, unless `leave_output_on = true`."""
+
+[[device.setting]]
+name = "leave_output_on"
+label = "Leave lasers on and shutters open after a test"
+type = "bool"
+default = false
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Asks the instrument for errors after each setting. Queries are always checked: this mainframe answers a failed query with a number."
+
+[[device.model]]
+id = "8164"
+model = "8164A/B"
+name = "HP / Agilent 8164A/B Lightwave Measurement System"
+slots = "a back-loadable tunable laser slot (0) and four module slots (1-4)"
+default_resource = "prologix://COM4/20"
+tested = "partly: an 8164A (firmware V4.02) with 81576A and 81571A attenuators and an 81592S switch, and an 8164B (V4.51) with an 81635A dual power sensor, through an AR488; lasers and return loss modules not yet"
+
+# "Find devices": the model field of *IDN?, e.g. HEWLETT-PACKARD,HP8164A,... on the bench
+[device.model.discovery]
+idn = ',\s*(HP)?8164[AB],'
+
+[[device.model]]
+id = "8163"
+model = "8163A/B"
+name = "HP / Agilent 8163A/B Lightwave Multimeter"
+slots = "two module slots (1-2)"
+default_resource = "prologix://COM4/20"
+tested = "partly: the 8164A/B's driver (tried on an 8164A and 8164B) with the 8163A/B's slots from the manual; not tried on an 8163A/B"
+
+[device.model.discovery]
+idn = ',\s*(HP)?8163[AB],'
+
+[[device.model]]
+id = "8166"
+model = "8166A/B"
+name = "HP / Agilent 8166A/B Lightwave Multichannel System"
+slots = "17 module slots (1-17)"
+default_resource = "prologix://COM4/20"
+tested = "partly: the 8164A/B's driver (tried on an 8164A and 8164B) with the 8166A/B's slots from the manual; not tried on an 8166A/B"
+
+[device.model.discovery]
+idn = ',\s*(HP)?8166[AB],'

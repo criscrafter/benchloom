@@ -66,6 +66,8 @@ nav:
           - HP 53131A / 53132A: instruments/hp-53131a.md
           - HP 5384A / 5385A: instruments/hp-5384a.md
           - HP 5334A / 5334B: instruments/hp-5334a.md
+      - Optical:
+          - HP 8163A/B, 8164A/B, 8166A/B: instruments/hp-8164.md
       - Scopes and generators:
           - Hantek DSO5102P: instruments/hantek-dso5000p.md
           - Feeltech FY6900: instruments/feeltech-fy6900.md

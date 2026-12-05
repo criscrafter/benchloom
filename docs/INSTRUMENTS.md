@@ -36,6 +36,9 @@ against their simulators; expect small fixes on first contact.
 | [HP 5384A / 5385A](instruments/hp-5384a.md) | Counter | `hp.5384a` | GPIB | <span class="bl-tested partly">Partly</span> a 5384A; the 5385A not yet |
 | [HP 5334A / 5334B](instruments/hp-5334a.md) | Counter | `hp.5334a` | GPIB | <span class="bl-tested partly">Partly</span> a 5334B; the 5334A not yet |
 | [Agilent 34970A](instruments/agilent-34970a.md) | Data acquisition / switch unit | `hp.34970a` | GPIB, RS-232 | <span class="bl-tested partly">Partly</span> the mainframe without cards |
+| [HP 8164A/B](instruments/hp-8164.md) | Lightwave mainframe | `hp.8164` | GPIB, LAN (B) | <span class="bl-tested partly">Partly</span> an 8164A and 8164B; lasers not yet |
+| [HP 8163A/B](instruments/hp-8164.md) | Lightwave mainframe | `hp.8163` | GPIB, LAN (B) | <span class="bl-tested partly">Partly</span> driver tried on an 8164A/B |
+| [HP 8166A/B](instruments/hp-8164.md) | Lightwave mainframe | `hp.8166` | GPIB, LAN (B) | <span class="bl-tested partly">Partly</span> driver tried on an 8164A/B |
 | [Hantek DSO5102P / DSO5000P](instruments/hantek-dso5000p.md) | Oscilloscope | `hantek.dso5000p` | USB | <span class="bl-tested partly">Partly</span> a DSO5102P; other models not yet |
 | [Feeltech FY6900 / FY6800](instruments/feeltech-fy6900.md) | Function generator | `feeltech.fy6900` | USB (serial) | <span class="bl-tested partly">Partly</span> an FY6900; the FY6800 not yet |
 | [Generic SCPI instrument](instruments/generic.md) | Any SCPI instrument | `generic.scpi` | GPIB, serial, network | <span class="bl-tested no">No</span> depends on the instrument |

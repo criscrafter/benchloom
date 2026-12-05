@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **HP / Agilent 8163A/B, 8164A/B and 8166A/B lightwave mainframes**
+  (`hp.8163`, `hp.8164`, `hp.8166`), one driver for the A and B models. It
+  reads which modules sit in the slots and drives power meters, return loss
+  modules, lasers, attenuators and optical switches by slot and channel. It
+  switches off the lasers and closes the shutters a test switched on or opened.
+  Tried on an 8164A with 81576A and 81571A attenuators and an 81592S switch,
+  and on an 8164B with an 81635A dual power sensor.
+
 ## 0.3.0 – Plugin creator, sharing plugins, more HP power supplies
 
 ### New
