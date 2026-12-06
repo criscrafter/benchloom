@@ -1,0 +1,30 @@
+[plugin]
+id = "keithley"
+name = "Keithley"
+version = "0.1.0"
+description = "Keithley Instruments multimeters."
+manufacturer = "Keithley"
+
+[[device]]
+id = "199"
+name = "Keithley 199 System DMM / Scanner"
+description = """5½-digit multimeter with IEEE-488 (Keithley's pre-SCPI letter commands): DC and AC volts (300 mV to 300 V), DC and AC current (30 mA and 3 A), resistance (300 Ω to 300 MΩ; four-wire when the sense leads are connected), AC volts and AC current in dB, 4½ or 5½ digits, filter, zero (also relative to a value), auto-calibration multiplexer, trigger delay, display text, front/rear terminals, status and error words, self-test, and the channels of the optional 1992 scanner. Takes one reading each time it is read (one-shot on talk). Slow readings (filtered high ohms up to about 12 s) are waited for."""
+tested = "yes: a 199 with a 1992 scanner through an AR488"
+driver = "keithley199:Keithley199"
+simulator = "keithley199:Keithley199Sim"
+transports = ["prologix", "visa", "sim"]
+default_name = "dmm"
+category = "dmm"
+
+# "Find devices": the 199 sends its readings unasked when addressed to talk, with
+# a prefix: N (normal), O (overflow) or Z (zeroed) and the function, e.g.
+# NDCV-000.0003E+0 (seen on the bench); Figure 3-6 of the manual
+[device.discovery]
+talk = '^[NOZ](DCV|ACV|OHM|DCI|ACI|dBV|dBI|RAT)[+-][0-9.]+E[+-][0-9]'
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Reads the error word (U1) after each setting; turn off only if it is too slow."

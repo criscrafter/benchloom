@@ -98,7 +98,7 @@ id = "3478a"
 name = "HP 3478A multimeter"
 description = """5½-digit bench multimeter with GPIB (pre-SCPI command set): DC/AC \
 volts, DC/AC current, 2- and 4-wire resistance."""
-tested = "no: written from the manual"
+tested = "yes: a 3478A through an AR488"
 driver = "hp3478a:HP3478A"
 simulator = "hp3478a:HP3478ASim"
 transports = ["usbtmc", "prologix", "visa", "sim"]

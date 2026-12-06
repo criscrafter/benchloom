@@ -4,6 +4,13 @@
 
 ### New
 
+- **Keithley 199 System DMM / Scanner** (`keithley.199`) in a new Keithley
+  plugin: DC and AC volts and current, ohms (four-wire with the sense leads),
+  AC dB, ranges, 4½ or 5½ digits, filter, zero, multiplexer, trigger delay,
+  display text, status, errors, self-test and the channels of the 1992 scanner.
+  Each read triggers one new reading. Tried on a 199 with a scanner through an
+  AR488.
+- **HP 3478A** is now marked as tried on hardware (a 3478A through an AR488).
 - **HP / Agilent 8163A/B, 8164A/B and 8166A/B lightwave mainframes**
   (`hp.8163`, `hp.8164`, `hp.8166`), one driver for the A and B models. It
   reads which modules sit in the slots and drives power meters, return loss

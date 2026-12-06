@@ -716,7 +716,7 @@ def test_device_picker_filters_by_kind(app):
 
     picker.set_kind("dmm")
     assert set(picker.visible_ids()) == {"hp.3478a", "hp.3458a", "hp.34420a", "fluke.8508a", "wavetek.1281",
-                                         "fs9721.dt4000zc"}
+                                         "fs9721.dt4000zc", "keithley.199"}
     assert dialog.device_type() == "fs9721.dt4000zc"  # the first one shown (Digitek)
     picker.set_current("hp.3478a")
     picker.set_kind("counter")
@@ -777,7 +777,7 @@ def test_device_dialog_describes_the_picked_type(app):
     assert info.name_field.text() == "HP 3478A multimeter" and info.id_field.text() == "hp.3478a"
     assert info.kind_field.text() == "Multimeter" and info.manufacturer_field.text() == "HP"
     assert info.plugin_field.text() == "HP / Agilent / Keysight 0.3.0 (Built-in)"
-    assert info.tested_field.toPlainText() == "No: written from the manual"
+    assert info.tested_field.toPlainText() == "Yes: a 3478A through an AR488"
     dialog.set_device_type("hp.34970a")  # the brand it was sold under, not the group
     assert info.manufacturer_field.text() == "Agilent"
     dialog.set_device_type("hp.3478a")

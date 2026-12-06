@@ -60,9 +60,9 @@ power supply, so it runs without hardware.
   AR488, xyphro UsbGpib, VISA) and USB, each with a simulator: Kunkin KP184,
   Chroma 6404, Hantek DSO5102P, Feeltech FY6900, HP/Agilent/Keysight 6632A,
   6633A, 6634A, 6645A, 6655A, 3478A, 3458A, 34420A, 34970A, 53131A, 5384A,
-  5334A and the 8163A/B, 8164A/B and 8166A/B lightwave mainframes, Fluke
-  8508A, Wavetek 1281 and 4950, Digitek DT-4000ZC, and any SCPI or line-based
-  serial instrument. The instruments page says which were tried on
+  5334A and the 8163A/B, 8164A/B and 8166A/B lightwave mainframes, Keithley
+  199, Fluke 8508A, Wavetek 1281 and 4950, Digitek DT-4000ZC, and any SCPI or
+  line-based serial instrument. The instruments page says which were tried on
   real hardware.
 - **A [plugin creator](docs/plugin-creator.md)** for your own instruments
   without Python: type the commands from the manual into forms, try each one on

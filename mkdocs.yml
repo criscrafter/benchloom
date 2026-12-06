@@ -55,6 +55,7 @@ nav:
           - Chroma 6404: instruments/chroma-6404.md
       - Meters:
           - HP 3478A: instruments/hp-3478a.md
+          - Keithley 199: instruments/keithley-199.md
           - Keysight 3458A: instruments/keysight-3458a.md
           - Keysight 34420A: instruments/keysight-34420a.md
           - Fluke 8508A: instruments/fluke-8508a.md

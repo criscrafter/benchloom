@@ -25,7 +25,8 @@ against their simulators; expect small fixes on first contact.
 | [HP 6632A](instruments/hp-6632a-6633a-6634a.md) | Power supply | `hp.6632a` | GPIB | <span class="bl-tested partly">Partly</span> driver tried on a 6634A |
 | [Kunkin KP184](instruments/kunkin-kp184.md) | Electronic load | `kunkin.kp184` | RS-232, RS-485 | <span class="bl-tested yes">Yes</span> RS-232 and RS-485 |
 | [Chroma 6404](instruments/chroma-6404.md) | AC source | `chroma.6404` | GPIB, RS-232 | <span class="bl-tested yes">Yes</span> RS-232 and GPIB |
-| [HP 3478A](instruments/hp-3478a.md) | Multimeter | `hp.3478a` | GPIB | <span class="bl-tested no">No</span> |
+| [HP 3478A](instruments/hp-3478a.md) | Multimeter | `hp.3478a` | GPIB | <span class="bl-tested yes">Yes</span> |
+| [Keithley 199](instruments/keithley-199.md) | Multimeter / scanner | `keithley.199` | GPIB | <span class="bl-tested yes">Yes</span> with the 1992 scanner |
 | [Keysight 3458A](instruments/keysight-3458a.md) | Multimeter | `hp.3458a` | GPIB | <span class="bl-tested no">No</span> |
 | [Keysight 34420A](instruments/keysight-34420a.md) | Nanovolt / micro-ohm meter | `hp.34420a` | GPIB, RS-232 | <span class="bl-tested no">No</span> |
 | [Fluke 8508A](instruments/fluke-8508a.md) | Reference multimeter | `fluke.8508a` | GPIB | <span class="bl-tested no">No</span> |
