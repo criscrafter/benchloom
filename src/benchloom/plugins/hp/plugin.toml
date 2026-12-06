@@ -1,7 +1,7 @@
 [plugin]
 id = "hp"
 name = "HP / Agilent / Keysight"
-version = "0.3.0"
+version = "0.4.0"
 description = "Hewlett-Packard and Agilent instruments."
 manufacturer = "HP"
 
@@ -149,6 +149,37 @@ name = "check_errors"
 label = "Check for errors after each setting"
 type = "bool"
 default = true
+
+[[device]]
+id = "33120a"
+name = "HP / Agilent 33120A function / arbitrary waveform generator"
+description = """15 MHz function generator with GPIB (SCPI): sine, square (duty cycle 20-80 %), triangle, ramp, noise, DC and arbitrary waveforms, frequency, amplitude in Vpp, Vrms or dBm, offset, 50 Ω or high-Z load setting, sync output; AM, FM, burst, FSK and frequency sweep with the internal modulating signal, triggers, arb downloads (8 to 16000 points) stored under a name, stored states, display text, self-test; phase offset and phase lock with Option 001. Reports values the generator refuses or adjusts. The 33120A cannot switch its output off: when a test ends the driver ends modulation and sets 0 V DC, unless `leave_output_on = true`. The generator beeps on every error."""
+tested = "partly: a 33120A (firmware 7.0-5.0-1.0, no Option 001) through an AR488, its output on a Hantek DSO5102P; Option 001 written from its manual, not tried"
+driver = "hp33120a:HP33120A"
+simulator = "hp33120a:HP33120ASim"
+transports = ["prologix", "visa", "sim"]
+default_name = "gen"
+category = "generator"
+default_resource = "prologix://COM1/10"
+
+# "Find devices": the model field of its *IDN? reply, e.g.
+# HEWLETT-PACKARD,33120A,0,7.0-5.0-1.0 on the bench (later units say Agilent)
+[device.discovery]
+idn = ',33120A,'
+
+[[device.setting]]
+name = "leave_output_on"
+label = "Leave the signal on after a test"
+type = "bool"
+default = false
+help = "Otherwise the generator is set to 0 V DC when a test ends (it has no output switch)."
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Reads the error queue after each setting; turn off only if it is too slow."
 
 [[device]]
 id = "34970a"

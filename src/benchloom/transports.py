@@ -395,6 +395,31 @@ class PrologixTransport(SerialTransport):
     def write_raw(self, data: bytes) -> None:
         self._serial.write(prologix_escape(data) + b"\n")
 
+    # An AR488 keeps only about 128 bytes of a line: a longer command loses characters
+    # (an HP 33120A got 17 of 1000 arb points and answered -103 "Invalid separator").
+    PIECE = 100
+
+    def write_long(self, text: str) -> None:
+        """Send a command longer than the adapter's line buffer as one GPIB message.
+
+        The adapter sends each piece with no terminator (``++eos 3``) and no EOI
+        (``++eoi 0``); the last piece goes out with both as set, so the instrument
+        sees one message.
+        """
+        data = text.encode(self.encoding)
+        if len(data) <= self.PIECE:
+            self.write_raw(data)
+            return
+        eoi = 1 if self.read_end == "eoi" else 0
+        self._adapter("++eoi 0")
+        self._adapter("++eos 3")
+        pieces = [data[i:i + self.PIECE] for i in range(0, len(data), self.PIECE)]
+        for piece in pieces[:-1]:
+            self.write_raw(piece)
+        self._adapter(f"++eoi {eoi}")
+        self._adapter(f"++eos {self.eos}")
+        self.write_raw(pieces[-1])
+
     def read_until(self, term: bytes) -> bytes:
         self._read_command()
         return super().read_until(term)

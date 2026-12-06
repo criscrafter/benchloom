@@ -4,6 +4,18 @@
 
 ### New
 
+- **HP / Agilent 33120A function / arbitrary waveform generator**
+  (`hp.33120a`): sine, square with duty cycle, triangle, ramp, noise, DC and arb
+  waveforms; frequency, amplitude in Vpp, Vrms or dBm, offset, load setting,
+  sync; AM, FM, burst, FSK and sweep; triggers; arb downloads of up to 16000
+  points, stored under a name; display text, stored states, self-test; Option
+  001 phase lock. Errors name the range allowed, or the value the generator
+  adjusted a setting to. As the generator has no output switch, it is set to
+  0 V DC when a test ends. Tried on a 33120A through an AR488 with a scope on
+  its output.
+- **Long commands through a Prologix or AR488**: the transport's `write_long`
+  sends a command longer than the adapter's line buffer in pieces, as one GPIB
+  message (an AR488 lost characters of lines over about 128 bytes).
 - **Keithley 199 System DMM / Scanner** (`keithley.199`) in a new Keithley
   plugin: DC and AC volts and current, ohms (four-wire with the sense leads),
   AC dB, ranges, 4½ or 5½ digits, filter, zero, multiplexer, trigger delay,

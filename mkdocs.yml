@@ -72,6 +72,7 @@ nav:
       - Scopes and generators:
           - Hantek DSO5102P: instruments/hantek-dso5000p.md
           - Feeltech FY6900: instruments/feeltech-fy6900.md
+          - HP 33120A: instruments/hp-33120a.md
       - Generic and demo:
           - Generic instruments: instruments/generic.md
           - Demo power supply: instruments/demo-psu.md

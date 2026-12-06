@@ -98,8 +98,8 @@
   against real hardware.
 - The KP184 driver has been tried on a real load, up to 9.4 A and 250 W, and the
   6404 driver on a real source with a 10 W lamp; the 6645A, 6655A and 6634A
-  drivers through an AR488 with a KP184 load; the 3478A and the Keithley 199
-  through an AR488. The 6632A, 6633A, 3458A,
+  drivers through an AR488 with a KP184 load; the 3478A, the Keithley 199 and
+  the 33120A through an AR488. The 6632A, 6633A, 3458A,
   34420A, 8508A, 1281 and 4950 drivers, and the 34970A's cards, are written from
   manuals and are each tested against a simulator written from the same
   sources, so a misread manual would not show up in the tests.

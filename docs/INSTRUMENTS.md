@@ -41,6 +41,7 @@ against their simulators; expect small fixes on first contact.
 | [HP 8163A/B](instruments/hp-8164.md) | Lightwave mainframe | `hp.8163` | GPIB, LAN (B) | <span class="bl-tested partly">Partly</span> driver tried on an 8164A/B |
 | [HP 8166A/B](instruments/hp-8164.md) | Lightwave mainframe | `hp.8166` | GPIB, LAN (B) | <span class="bl-tested partly">Partly</span> driver tried on an 8164A/B |
 | [Hantek DSO5102P / DSO5000P](instruments/hantek-dso5000p.md) | Oscilloscope | `hantek.dso5000p` | USB | <span class="bl-tested partly">Partly</span> a DSO5102P; other models not yet |
+| [HP 33120A](instruments/hp-33120a.md) | Function / arbitrary waveform generator | `hp.33120a` | GPIB | <span class="bl-tested partly">Partly</span> no Option 001; triggers not watched |
 | [Feeltech FY6900 / FY6800](instruments/feeltech-fy6900.md) | Function generator | `feeltech.fy6900` | USB (serial) | <span class="bl-tested partly">Partly</span> an FY6900; the FY6800 not yet |
 | [Generic SCPI instrument](instruments/generic.md) | Any SCPI instrument | `generic.scpi` | GPIB, serial, network | <span class="bl-tested no">No</span> depends on the instrument |
 | [Line-based serial device](instruments/generic.md) | Arduino and similar | `generic.serial` | Serial, network | <span class="bl-tested no">No</span> depends on the device |

@@ -340,6 +340,7 @@ before.
 | `clear_input()` | drops anything unread |
 | `set_timeout(seconds)` | for one slow command |
 | `device_clear()` | the GPIB/USBTMC device clear, which aborts a measurement in progress; does nothing on serial and TCP |
+| `write_long(text)` | Prologix/AR488 only: send a command longer than the adapter's line buffer (about 128 bytes on an AR488) in pieces, as one GPIB message; use `getattr(self.transport, "write_long", self.transport.write)` |
 | `read_to_line_end()` | Prologix/AR488 only: end reads at the line feed instead of EOI, for instruments that never send EOI; check with `hasattr(self.transport, "read_to_line_end")` |
 
 `ScpiDevice` adds `send(text)` (write, then ask `SYST:ERR?` so a rejected
