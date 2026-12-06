@@ -93,8 +93,9 @@
   RS-485 adapters, Windows), a real FY6900 (115200 baud 8N2), a Chroma 6404 and
   a DT-4000ZC (CH340 adapters). The USB transport has been used with a real
   DSO5102P. The Prologix transport has been used through an AR488 with a 6404,
-  53131A, 5384A, 5334B and 34970A. The TCP, VISA and USBTMC transports have not
-  been run against real hardware.
+  53131A, 5384A, 5334B and 34970A. The VISA transport has been tested and
+  validated by the community. The TCP and USBTMC transports have not been run
+  against real hardware.
 - The KP184 driver has been tried on a real load, up to 9.4 A and 250 W, and the
   6404 driver on a real source with a 10 W lamp; the 6645A, 6655A and 6634A
   drivers through an AR488 with a KP184 load; the 3478A and the Keithley 199
