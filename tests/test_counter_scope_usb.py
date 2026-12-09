@@ -303,3 +303,72 @@ def test_prologix_waits_for_a_restarting_adapter_and_names_a_missing_one(monkeyp
     assert nano.sent.count("++ver") == 3
     with pytest.raises(TransportError, match="no Prologix or AR488 adapter answers on COM99"):
         open_prologix(monkeypatch, FakeAdapter(""))
+
+
+def test_visa_device_clear_falls_back_to_usbtmc_requests_on_pyvisa_py():
+    # pyvisa-py has no device clear for USB instruments; the transport then sends
+    # USBTMC INITIATE_CLEAR and CHECK_CLEAR_STATUS itself (seen on a 34410A).
+    from types import SimpleNamespace
+
+    from benchloom.transports import VisaTransport
+
+    requests, halts = [], []
+    status = iter([[0x02, 0], [0x01, 0]])  # pending once, then done
+
+    class Device:
+        def ctrl_transfer(self, kind, request, value, index, length, timeout):
+            requests.append((kind, request, index))
+            return [0x01] if request == 5 else next(status)
+
+    tmc = SimpleNamespace(usb_dev=Device(), usb_intf=SimpleNamespace(bInterfaceNumber=0),
+                          usb_send_ep=SimpleNamespace(clear_halt=lambda: halts.append(1)))
+
+    class Instrument:
+        session = 7
+        visalib = SimpleNamespace(sessions={7: SimpleNamespace(interface=tmc)})
+
+        def clear(self):
+            raise RuntimeError("VI_ERROR_NSUP_OPER")
+
+    transport = VisaTransport("USB0::0x0957::0x0607::MY1::INSTR")
+    transport._instrument = Instrument()
+    transport.device_clear()
+    assert requests == [(0xA1, 5, 0), (0xA1, 6, 0), (0xA1, 6, 0)] and halts == [1]
+
+    Instrument.visalib = SimpleNamespace(sessions={})  # a vendor VISA: nothing to fall back on
+    with pytest.raises(TransportError, match="cannot send a device clear"):
+        transport.device_clear()
+
+
+def test_tcp_device_clear_opens_a_new_connection_and_sends_at_once():
+    # A raw socket has no device clear; a new connection ended a 34410A's reading.
+    import socket
+    import threading
+
+    from benchloom.transports import TcpTransport
+
+    server = socket.create_server(("127.0.0.1", 0))
+    accepted = []
+
+    def serve():
+        for _ in range(2):
+            connection, _ = server.accept()
+            accepted.append(connection)
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    transport = open_transport(f"tcp://127.0.0.1:{server.getsockname()[1]}")
+    assert isinstance(transport, TcpTransport)
+    assert transport._socket.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
+    first = transport._socket
+    transport._buffer = b"stale reply\n"
+    transport.device_clear()
+    thread.join(5)
+    assert len(accepted) == 2 and transport._socket is not first
+    assert transport._buffer == b"" and first.fileno() == -1  # the old one is closed
+    transport.write("*IDN?")
+    assert accepted[1].recv(100) == b"*IDN?\n"
+    transport.close()
+    for connection in accepted:
+        connection.close()
+    server.close()

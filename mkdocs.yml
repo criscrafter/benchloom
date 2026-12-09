@@ -54,6 +54,7 @@ nav:
           - Kunkin KP184: instruments/kunkin-kp184.md
           - Chroma 6404: instruments/chroma-6404.md
       - Meters:
+          - Agilent 34410A / 34411A: instruments/agilent-34410a.md
           - HP 3478A: instruments/hp-3478a.md
           - Keithley 199: instruments/keithley-199.md
           - Keysight 3458A: instruments/keysight-3458a.md

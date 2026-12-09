@@ -4,6 +4,13 @@
 
 ### New
 
+- **Agilent 34410A / 34411A multimeter** (`hp.34410a`): DC and AC volts and
+  current, 2- and 4-wire resistance, frequency, period, capacitance, temperature
+  (RTD and thermistor probes), continuity and diode test; range, NPLC or aperture,
+  autozero, input impedance, AC filter, gate time, offset compensation, null per
+  function, dB, dBm, statistics, trigger delay, series of up to 50000 readings,
+  display text, self-test. Ranges, limits and the time a reading takes are read
+  from the meter. Tried on a 34410A through an AR488, over USB and over LAN.
 - **HP / Agilent 33120A function / arbitrary waveform generator**
   (`hp.33120a`): sine, square with duty cycle, triangle, ramp, noise, DC and arb
   waveforms; frequency, amplitude in Vpp, Vrms or dBm, offset, load setting,
@@ -30,6 +37,17 @@
   switches off the lasers and closes the shutters a test switched on or opened.
   Tried on an 8164A with 81576A and 81571A attenuators and an 81592S switch,
   and on an 8164B with an 81635A dual power sensor.
+
+### Fixed
+
+- **VISA over USB without a vendor VISA:** pyvisa-py has no device clear for USB
+  instruments, so `device_clear` on a `visa://USB…` resource failed. The transport
+  now sends the USBTMC clear requests itself, as `usbtmc://` does.
+- **`tcp://` connections** sent a command written right after another only once
+  the instrument acknowledged the first, 0.2 s later on a 34410A; they now send at
+  once. A device clear over `tcp://`, which did nothing, now opens a new
+  connection: the instrument drops a pending reply, and a 34410A also ends a
+  measurement in progress.
 
 ## 0.3.0 – Plugin creator, sharing plugins, more HP power supplies
 

@@ -102,7 +102,7 @@ class Transport:
     def device_clear(self) -> None:
         """Send the GPIB/USBTMC device clear, which aborts a measurement in progress.
 
-        Transports without such a signal (serial, TCP) do nothing.
+        Transports without such a signal (serial) do nothing.
         """
 
     def set_timeout(self, seconds: float) -> None:
@@ -448,11 +448,25 @@ class TcpTransport(Transport):
             self._socket = socket.create_connection((self.host, self.port), self.timeout)
         except OSError as exc:
             raise TransportError(f"cannot connect to {self.host}:{self.port}: {exc}") from exc
+        # Send each command at once: with Nagle's algorithm a command written right
+        # after another waited for the instrument's delayed ACK, 0.2 s on a 34410A.
+        self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
     def close(self) -> None:
         if self._socket is not None:
             self._socket.close()
             self._socket = None
+
+    def device_clear(self) -> None:
+        """A raw socket has no device clear: close the connection and open a new one.
+
+        The instrument drops the reply it had pending; a 34410A also ends a
+        measurement in progress and answers again within 11 ms (its control
+        connection, which takes a "DCL", is not there on firmware 2.06).
+        """
+        self.close()
+        self._buffer = b""
+        self.open()
 
     def write_raw(self, data: bytes) -> None:
         self._socket.sendall(data)
@@ -543,7 +557,37 @@ class VisaTransport(Transport):
         self._instrument.write_raw(data)
 
     def device_clear(self) -> None:
-        self._instrument.clear()
+        try:
+            self._instrument.clear()
+        except Exception as exc:
+            # pyvisa-py has no device clear for USB instruments (VI_ERROR_NSUP_OPER);
+            # send the USBTMC requests for it directly.
+            if not self._usbtmc_clear():
+                raise TransportError(f"cannot send a device clear to {self.resource}: {exc}") from exc
+
+    def _usbtmc_clear(self) -> bool:
+        """INITIATE_CLEAR and CHECK_CLEAR_STATUS (USBTMC 4.2.1.6/7) on a pyvisa-py USB
+        session, as python-usbtmc does; False if this is not such a session."""
+        import time
+
+        try:
+            tmc = self._instrument.visalib.sessions[self._instrument.session].interface
+            device, interface = tmc.usb_dev, tmc.usb_intf.bInterfaceNumber
+            bulk_out = tmc.usb_send_ep
+        except (AttributeError, KeyError, TypeError):
+            return False
+        request_in = 0xA1  # device to host, class, interface
+        timeout = max(1000, int(self.timeout * 1000))
+        status = device.ctrl_transfer(request_in, 5, 0, interface, 1, timeout=timeout)
+        if status[0] != 0x01:  # STATUS_SUCCESS
+            raise TransportError(f"{self.resource} refused the device clear (status {status[0]})")
+        deadline = time.monotonic() + max(self.timeout, 5)
+        while device.ctrl_transfer(request_in, 6, 0, interface, 2, timeout=timeout)[0] == 0x02:
+            if time.monotonic() > deadline:  # STATUS_PENDING for too long
+                raise TransportError(f"{self.resource} did not finish the device clear")
+            time.sleep(0.05)
+        bulk_out.clear_halt()
+        return True
 
     def read_raw(self, size: int) -> bytes:
         return self._instrument.read_bytes(size)

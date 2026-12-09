@@ -1,7 +1,7 @@
 [plugin]
 id = "hp"
 name = "HP / Agilent / Keysight"
-version = "0.4.0"
+version = "0.5.0"
 description = "Hewlett-Packard and Agilent instruments."
 manufacturer = "HP"
 
@@ -285,6 +285,40 @@ name = "check_errors"
 label = "Check for errors after each setting"
 type = "bool"
 default = true
+
+[[device]]
+id = "34410a"
+name = "Agilent 34410A / 34411A multimeter"
+description = """6½-digit bench multimeter with GPIB, USB and LAN (SCPI), also sold by Keysight: DC and AC volts, DC and AC current, 2- and 4-wire resistance, frequency, period, capacitance, temperature (RTD and thermistor probes), continuity and diode test. Range, NPLC or aperture, autozero, input impedance, AC filter, gate time, offset compensation, null per function, dB, dBm, statistics, trigger delay, series of up to 50000 readings, display text and self-test. Ranges and limits are read from the meter. Factory GPIB address 22."""
+tested = "partly: a 34410A (firmware 2.06) through an AR488, over USB (usbtmc:// and visa:// with pyvisa-py) and over LAN (tcp:// and VXI-11), with open inputs; the 34411A not yet"
+driver = "hp34410a:HP34410A"
+simulator = "hp34410a:HP34410ASim"
+transports = ["prologix", "usbtmc", "visa", "tcp", "sim"]
+default_name = "dmm"
+category = "dmm"
+manufacturer = "Agilent"
+default_resource = "prologix://COM1/22"
+
+# "Find devices": the model field of its *IDN? reply, e.g.
+# Agilent Technologies,34410A,MY45001902,2.06-2.06-0.09-45-6 on the bench
+[device.discovery]
+idn = ',3441[01]A,'
+
+[[device.setting]]
+name = "nplc"
+label = "Integration time at the start (power line cycles)"
+type = "float"
+default = 1
+min = 0.001
+max = 100
+help = "0.006, 0.02, 0.06, 0.2, 1, 2, 10 or 100 (34411A also 0.001 and 0.002). 10 and more give the full 6½ digits; with autozero each reading takes twice the integration time."
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Reads the error queue after each setting; turn off only if it is too slow."
 
 [[device]]
 id = "5384a"

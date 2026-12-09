@@ -26,6 +26,7 @@ against their simulators; expect small fixes on first contact.
 | [Kunkin KP184](instruments/kunkin-kp184.md) | Electronic load | `kunkin.kp184` | RS-232, RS-485 | <span class="bl-tested yes">Yes</span> RS-232 and RS-485 |
 | [Chroma 6404](instruments/chroma-6404.md) | AC source | `chroma.6404` | GPIB, RS-232 | <span class="bl-tested yes">Yes</span> RS-232 and GPIB |
 | [HP 3478A](instruments/hp-3478a.md) | Multimeter | `hp.3478a` | GPIB | <span class="bl-tested yes">Yes</span> |
+| [Agilent 34410A / 34411A](instruments/agilent-34410a.md) | Multimeter | `hp.34410a` | GPIB, USB, LAN | <span class="bl-tested partly">Partly</span> a 34410A through an AR488, over USB and over LAN; the 34411A not yet |
 | [Keithley 199](instruments/keithley-199.md) | Multimeter / scanner | `keithley.199` | GPIB | <span class="bl-tested yes">Yes</span> with the 1992 scanner |
 | [Keysight 3458A](instruments/keysight-3458a.md) | Multimeter | `hp.3458a` | GPIB | <span class="bl-tested no">No</span> |
 | [Keysight 34420A](instruments/keysight-34420a.md) | Nanovolt / micro-ohm meter | `hp.34420a` | GPIB, RS-232 | <span class="bl-tested no">No</span> |
