@@ -4,8 +4,8 @@
 
 ### New
 
-- **Toellner TOE 8951 power supplies** (`toellner.toe8951_20`, `_40`, `_60`,
-  `_80`, `_130`) over RS-232: voltage and current setpoints and limits, power
+- **Toellner TOE 8951 power supplies** (`toellner.toe8951`, all five voltage
+  versions, read from `*IDN?`) over RS-232: voltage and current setpoints and limits, power
   limit, overvoltage protection, measurements, CV/CC/CP mode and tripped
   protections, averaging, remote sense, slew rate, external analog control,
   stored settings, display, front-panel lock and self-test. Limits are read from
@@ -14,8 +14,8 @@
   output has got there, worked out from its readings. A supply set to the
   Toellner short commands is switched to SCPI for the test and back. Tried on a
   TOE 8951-80 at 57600 baud with RTS/CTS, with a 34410A on the output.
-- **Toellner TOE 8952 dual power supplies** (`toellner.toe8952_20`, `_40`, `_60`,
-  `_80`, `_130`): the TOE 8951's commands with the output (1 or 2) as their
+- **Toellner TOE 8952 dual power supplies** (`toellner.toe8952`, all five voltage
+  versions): the TOE 8951's commands with the output (1 or 2) as their
   first argument, one output switch for both, and tracking (output 2 follows
   output 1's voltage). Written from the manual; not tried on a TOE 8952.
 - The serial transport tries several baud rates when a USB-serial cable (CH340)

@@ -240,7 +240,17 @@ def _read_within(transport, seconds: float) -> str:
 
 class TOE8951(ScpiDevice):
     MODELS = MODELS
-    model = "TOE8951-80"  # the plugin's [[device.model]] entries pick the others
+    SERIES = "TOE8951"
+    model = "TOE8951"  # the voltage version, e.g. TOE8951-80, is read from *IDN? at connect
+
+    @property
+    def ratings(self) -> Ratings:
+        """The setting steps of the voltage version found at connect."""
+        try:
+            return self.MODELS[self.model]
+        except KeyError:
+            raise CommandError("not connected: the voltage version is read from *IDN? "
+                               "at connect") from None
 
     # --- life of the device ---------------------------------------------------------
     def connect(self) -> None:
@@ -255,10 +265,15 @@ class TOE8951(ScpiDevice):
         if not match:
             raise CommandError(f"this is not a Toellner TOE 8951 or TOE 8952: *IDN? "
                                f"answered {identity!r}")
-        found = f"{match.group(1).upper()}-{match.group(2)}"
-        if found != self.model:
-            raise CommandError(f"this is a {found}, not a {self.model}: pick the device "
-                               f"type for the {found}")
+        series = match.group(1).upper()
+        found = f"{series}-{match.group(2)}"
+        if series != self.SERIES:
+            raise CommandError(f"this is a {found}: pick the Toellner TOE {series[3:]} "
+                               f"device type, not the TOE {self.SERIES[3:]}")
+        if found not in self.MODELS:
+            raise CommandError(f"this is a {found}, a voltage version this driver does not "
+                               f"know (it knows {', '.join(self.MODELS)})")
+        self.model = found
         self.firmware = identity.rsplit(",", 1)[-1].strip()
         language = self.transport.query("SYST:LANG?").strip().upper()
         if language.startswith("COMP"):
@@ -400,8 +415,9 @@ class TOE8951(ScpiDevice):
             self._wait_settled()
 
     # --- output -------------------------------------------------------------------------
-    @command("Set the output voltage (in steps of {volt_step:g} V, up to the voltage "
-             "limit); waits until the output has got there if it is on",
+    @command("Set the output voltage (in the setting steps of the supply's voltage "
+             "version, up to the voltage limit); waits until the output has got there if "
+             "it is on",
              params={"volts": Param(unit="V", min=0)})
     def set_voltage(self, volts: float) -> None:
         volts = self._check(volts, 0, self.max_volts, self.ratings.volt_step, "V",
@@ -422,7 +438,8 @@ class TOE8951(ScpiDevice):
         return self.ask_number("VOLT?")
 
     @command("Set the current setpoint: the supply works as a current source at this "
-             "current (steps of {amp_step:g} A, up to the current limit); waits for the "
+             "current (in the setting steps of the supply's voltage version, up to the "
+             "current limit); waits for the "
              "output if it is on", params={"amps": Param(unit="A", min=0)})
     def set_current(self, amps: float) -> None:
         amps = self._check(amps, 0, self.max_amps, self.ratings.amp_step, "A", "current")
@@ -742,7 +759,8 @@ class TOE8952(TOE8951):
     tried on a TOE 8952."""
 
     MODELS = MODELS_8952
-    model = "TOE8952-80"
+    SERIES = "TOE8952"
+    model = "TOE8952"
     _selected = 0
 
     @contextmanager
@@ -789,8 +807,9 @@ class TOE8952(TOE8951):
                 with self._on(output):
                     self._wait_settled()
 
-    @command("Set the output voltage of one output (in steps of {volt_step:g} V, up to "
-             "its voltage limit); waits until the output has got there if it is on. "
+    @command("Set the output voltage of one output (in the setting steps of the "
+             "supply's voltage version, up to its voltage limit); waits until the output "
+             "has got there if it is on. "
              "Not output 2 while tracking is on: then it follows output 1",
              params={"output": OUTPUT, "volts": Param(unit="V", min=0)})
     def set_voltage(self, output: int, volts: float) -> None:

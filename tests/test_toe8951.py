@@ -11,9 +11,15 @@ from benchloom.project import DeviceConfig
 REGISTRY = PluginRegistry.default()
 
 
-def open_psu(device="toellner.toe8951_80", **settings):
+def open_psu(device="toellner.toe8951", version="", **settings):
+    """A supply on the simulator, a -80 unless ``version`` names another one; the
+    driver reads the version from *IDN? at connect."""
     psu = open_device(REGISTRY, DeviceConfig("psu", device, "sim://", settings))
     sim = psu.transport
+    if version:
+        sim.model = version
+        sim.reset()
+        psu.connect()
     sent = []
     original = sim.write_raw
 
@@ -32,15 +38,13 @@ def driver_classes():
     return mod.TOE8951, mod.TOE8951Sim, mod
 
 
-def test_toe8951_is_listed_with_five_voltage_versions():
-    for version in ("20", "40", "60", "80", "130"):
-        spec = REGISTRY.devices[f"toellner.toe8951_{version}"]
-        assert spec.kind == "psu" and spec.transports == ("serial", "sim")
-        assert spec.discovery.idn == f"^TOELLNER,TOE8951-{version},"
-    assert REGISTRY.devices["toellner.toe8951_80"].tested_status == "partly"
-    assert "80 V / 10 A" in REGISTRY.devices["toellner.toe8951_80"].description
-    assert "20 mV and 2 mA" in REGISTRY.devices["toellner.toe8951_80"].description
-    assert "5 mV and 10 mA" in REGISTRY.devices["toellner.toe8951_20"].description
+def test_toe8951_is_one_device_type_for_all_voltage_versions():
+    spec = REGISTRY.devices["toellner.toe8951"]
+    assert spec.kind == "psu" and spec.transports == ("serial", "sim")
+    assert spec.discovery.idn == "^TOELLNER,TOE8951-"
+    assert spec.tested_status == "yes" and "TOE 8951-80" in spec.tested
+    assert "-20 (20 V / 40 A)" in spec.description and "-130 (130 V / 6 A)" in spec.description
+    assert not [d for d in REGISTRY.devices if d.startswith("toellner.toe8951_")]
 
 
 def test_connect_clears_goes_remote_checks_the_type_and_resets():
@@ -50,16 +54,20 @@ def test_connect_clears_goes_remote_checks_the_type_and_resets():
     assert (psu.min_watts, psu.max_watts) == (20, 410) and (psu.min_ovp, psu.max_ovp) == (3, 88)
     assert psu.identify() == "TOE8951-80 (firmware 1.21-1.20): 0 V, 0 A, output off"
     TOE8951, TOE8951Sim, _ = driver_classes()
-    other = TOE8951Sim()
-    other.model = "TOE8951-40"
-    with pytest.raises(CommandError, match="this is a TOE8951-40, not a TOE8951-80: pick"):
-        type(psu)(other).connect()
     two = TOE8951Sim()
     two.model = "TOE8952-40"
-    with pytest.raises(CommandError, match="this is a TOE8952-40, not a TOE8951-80: pick"):
+    with pytest.raises(CommandError, match="this is a TOE8952-40: pick the Toellner TOE 8952 "
+                                           "device type, not the TOE 8951"):
         type(psu)(two).connect()
-    forty, sim40, _ = open_psu("toellner.toe8951_40")
+    odd = TOE8951Sim()
+    odd.model = "TOE8951-99"
+    with pytest.raises(CommandError, match="a voltage version this driver does not know"):
+        type(psu)(odd).connect()
+    with pytest.raises(CommandError, match="not connected"):
+        TOE8951(TOE8951Sim()).ratings
+    forty, sim40, _ = open_psu(version="TOE8951-40")
     assert forty.model == "TOE8951-40" and forty.max_volts == 41
+    assert forty.ratings.amp_step == 0.005
 
 
 def test_connect_order_device_clear_then_remote_then_clear():
@@ -128,7 +136,7 @@ def test_setpoints_and_steps():
     with pytest.raises(CommandError, match="takes 0 to 10.1 A"):
         psu.set_current(10.2)
     psu.set_voltage(82)
-    twenty, _, _ = open_psu("toellner.toe8951_20")
+    twenty, _, _ = open_psu(version="TOE8951-20")
     twenty.set_voltage(12.345)  # 5 mV steps
     with pytest.raises(CommandError, match="steps of 0.01 A"):
         twenty.set_current(0.005)
@@ -377,14 +385,13 @@ def test_no_reply_to_the_device_clear_says_what_to_check(monkeypatch):
 # --- TOE 8952: two outputs ---------------------------------------------------------
 
 
-def test_toe8952_is_listed_with_five_voltage_versions_and_output_arguments():
-    for version in ("20", "40", "60", "80", "130"):
-        spec = REGISTRY.devices[f"toellner.toe8952_{version}"]
-        assert spec.kind == "psu" and spec.discovery.idn == f"^TOELLNER,TOE8952-{version},"
-        assert spec.tested_status == "no"
-    assert "2x 80 V / 5 A" in REGISTRY.devices["toellner.toe8952_80"].description
-    assert "20 mV and 1 mA" in REGISTRY.devices["toellner.toe8952_80"].description
-    psu, _, _ = open_psu("toellner.toe8952_20")
+def test_toe8952_is_one_device_type_with_output_arguments():
+    spec = REGISTRY.devices["toellner.toe8952"]
+    assert spec.kind == "psu" and spec.discovery.idn == "^TOELLNER,TOE8952-"
+    assert spec.tested_status == "no"
+    assert "-80 (2x 80 V / 5 A)" in spec.description
+    psu, _, _ = open_psu("toellner.toe8952", version="TOE8952-20")
+    assert psu.model == "TOE8952-20" and psu.ratings.amp_step == 0.005
     commands = type(psu).commands()
     for name in ("set_voltage", "set_current", "measure_voltage", "get_mode", "set_ovp",
                  "set_averaging", "wait_settled", "set_fast_slew"):
@@ -393,13 +400,13 @@ def test_toe8952_is_listed_with_five_voltage_versions_and_output_arguments():
     for name in ("set_output", "is_output_on", "set_tracking", "save_state", "self_test",
                  "set_display", "get_tripped_protections"):
         assert all(p.name != "output" for p in commands[name].params)
-    assert "steps of 0.005 A" in commands["set_current"].doc
+    assert "setting steps of the supply's voltage version" in commands["set_current"].doc
     with pytest.raises(CommandError, match="below the minimum of 1"):
         psu.call("set_voltage", 0, 5)
 
 
 def test_toe8952_connect_resets_both_outputs_and_refuses_an_8951():
-    psu, sim, sent = open_psu("toellner.toe8952_80", averaging=True, remote_sense_2=True)
+    psu, sim, sent = open_psu("toellner.toe8952", averaging=True, remote_sense_2=True)
     assert psu.max_volts == 82 and psu.max_amps == 5.05
     assert (psu.min_watts, psu.max_watts) == (10, 205)
     first, second = sim.parts
@@ -408,12 +415,13 @@ def test_toe8952_connect_resets_both_outputs_and_refuses_an_8951():
     assert psu.identify() == ("TOE8952-80 (firmware 1.21-1.20): 1: 0 V, 0 A; 2: 0 V, 0 A, "
                               "outputs off")
     TOE8951, TOE8951Sim, mod = driver_classes()
-    with pytest.raises(CommandError, match="this is a TOE8951-80, not a TOE8952-80: pick"):
+    with pytest.raises(CommandError, match="this is a TOE8951-80: pick the Toellner TOE "
+                                           "8951 device type, not the TOE 8952"):
         mod.TOE8952(TOE8951Sim()).connect()
 
 
 def test_toe8952_selects_the_output_before_each_command():
-    psu, sim, sent = open_psu("toellner.toe8952_80")
+    psu, sim, sent = open_psu("toellner.toe8952")
     sent.clear()
     psu.set_current(2, 0.25)
     assert sent[0] == "INST:NSEL 2" and "CURR 0.25" in sent
@@ -435,7 +443,7 @@ def test_toe8952_selects_the_output_before_each_command():
 
 
 def test_toe8952_one_switch_waits_for_both_outputs_and_modes_per_output():
-    psu, sim, sent = open_psu("toellner.toe8952_80")  # 100 Ω on each output
+    psu, sim, sent = open_psu("toellner.toe8952")  # 100 Ω on each output
     psu.set_current(1, 0.5)
     psu.set_voltage(1, 10)
     psu.set_current(2, 0.05)
@@ -452,7 +460,7 @@ def test_toe8952_one_switch_waits_for_both_outputs_and_modes_per_output():
 
 
 def test_toe8952_tracking():
-    psu, sim, _ = open_psu("toellner.toe8952_80")
+    psu, sim, _ = open_psu("toellner.toe8952")
     with pytest.raises(CommandError, match="output 1 is set to 0 V"):
         psu.set_tracking(True)
     psu.set_voltage(1, 10)
@@ -484,7 +492,7 @@ def test_toe8952_tracking():
 
 
 def test_toe8952_trips_and_events_per_output():
-    psu, sim, _ = open_psu("toellner.toe8952_80")
+    psu, sim, _ = open_psu("toellner.toe8952")
     psu.set_current(2, 0.5)
     psu.set_voltage(2, 10)
     psu.set_ovp(2, 15)
@@ -499,7 +507,7 @@ def test_toe8952_trips_and_events_per_output():
 
 
 def test_toe8952_stored_settings_setup_and_close():
-    psu, sim, _ = open_psu("toellner.toe8952_80")
+    psu, sim, _ = open_psu("toellner.toe8952")
     psu.set_voltage(1, 7.5)
     psu.set_voltage(2, 2.5)
     psu.set_tracking(True)

@@ -1,4 +1,4 @@
-# Toellner TOE 8951 and TOE 8952 power supplies (`toellner.toe8951_20`, `toellner.toe8951_40`, `toellner.toe8951_60`, `toellner.toe8951_80`, `toellner.toe8951_130`, `toellner.toe8952_20`, `toellner.toe8952_40`, `toellner.toe8952_60`, `toellner.toe8952_80`, `toellner.toe8952_130`)
+# Toellner TOE 8951 and TOE 8952 power supplies (`toellner.toe8951`, `toellner.toe8952`)
 
 - **Connection:** the RS-232 port on the back, e.g.
   `serial://COM6?baud=57600&rtscts=1`. The baud rate (1200 to 57600), data format,
@@ -9,12 +9,14 @@
   adapter: with a straight cable nothing answers and the PC sees CTS and DSR low.
   MENU, Remote, Interface must be RS-232 (the power-on display names it). The USB,
   LAN and GPIB options were not tried.
-- **Models:** one device type per voltage version: TOE 8951-20 (20 V / 40 A),
-  -40 (40 V / 20 A), -60 (60 V / 14 A), -80 (80 V / 10 A) and -130 (130 V / 6 A),
-  all 400 W. They differ in the setting steps (chapter 10.1: 5 mV / 10 mA,
-  10 mV / 5 mA, 10 mV / 2 mA, 20 mV / 2 mA, 20 mV / 1 mA), which the driver checks.
-  The limits are read from the supply. A supply whose `*IDN?` names another
-  model or version is refused with the device type to pick instead. The
+- **Models:** one device type for each series, `toellner.toe8951` and
+  `toellner.toe8952`; the driver reads the voltage version from `*IDN?` at
+  connect. TOE 8951-20 (20 V / 40 A), -40 (40 V / 20 A), -60 (60 V / 14 A), -80
+  (80 V / 10 A) and -130 (130 V / 6 A), all 400 W. They differ in the setting
+  steps (chapter 10.1: 5 mV / 10 mA, 10 mV / 5 mA, 10 mV / 2 mA, 20 mV / 2 mA,
+  20 mV / 1 mA), which the driver checks for the version it found. The limits are
+  read from the supply. A TOE 8952 opened as a TOE 8951 (or the other way round)
+  is refused with the device type to pick instead. Only the -80 was tried. The
   dual-output TOE 8952 has two outputs of 200 W each: -20 (2x 20 V / 20 A), -40
   (2x 40 V / 10 A), -60 (2x 60 V / 7 A), -80 (2x 80 V / 5 A) and -130
   (2x 130 V / 3 A), with steps of 5 mV / 5 mA, 10 mV / 2 mA, 10 mV / 1 mA,
