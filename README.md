@@ -61,7 +61,7 @@ power supply, so it runs without hardware.
   Chroma 6404, Hantek DSO5102P, Feeltech FY6900, HP/Agilent/Keysight 6632A,
   6633A, 6634A, 6645A, 6655A, 3478A, 3458A, 34410A, 34411A, 34420A, 34970A, 53131A, 5384A,
   5334A, 33120A, the 54600A, 54601A, 54602A and 54602B scopes and the 8163A/B, 8164A/B and
-  8166A/B lightwave mainframes, Keithley 199, Fluke 8508A, Wavetek 1281 and 4950, Digitek DT-4000ZC, and any SCPI or
+  8166A/B lightwave mainframes, Toellner TOE 8951 and 8952 supplies, Keithley 199, Fluke 8508A, Wavetek 1281 and 4950, Digitek DT-4000ZC, and any SCPI or
   line-based serial instrument. The instruments page says which were tried on
   real hardware.
 - **A [plugin creator](docs/plugin-creator.md)** for your own instruments

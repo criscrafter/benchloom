@@ -205,13 +205,18 @@ class SerialTransport(Transport):
         except serial.SerialException as exc:
             # Some USB serial drivers (seen with the CH340 on Windows) refuse to apply
             # settings identical to the ones the port was last closed with. Opening
-            # at another baud rate and then switching works around it.
-            try:
-                options = dict(self.serial_options, baudrate=self._other_baud())
-                self._serial = serial.Serial(self.port, timeout=self.timeout, **options)
-                self._serial.baudrate = self.serial_options["baudrate"]
-            except serial.SerialException:
-                self.close()
+            # at another baud rate and then switching works around it. Which other rate
+            # it takes varies (seen on a CH340 closed at 57600: only 9600), so a few
+            # are tried.
+            for other in self._other_bauds():
+                try:
+                    options = dict(self.serial_options, baudrate=other)
+                    self._serial = serial.Serial(self.port, timeout=self.timeout, **options)
+                    self._serial.baudrate = self.serial_options["baudrate"]
+                    break
+                except serial.SerialException:
+                    self.close()
+            else:
                 hint = serial_access_hint(self.port) if getattr(
                     exc, "errno", None) == errno.EACCES else ""
                 raise TransportError(f"cannot open serial port {self.port}: {exc}{hint}") from exc
@@ -253,13 +258,22 @@ class SerialTransport(Transport):
             for name, value in self.lines.items():
                 setattr(self._serial, name, value)
 
-    def _other_baud(self) -> int:
-        return 19200 if self.serial_options["baudrate"] != 19200 else 9600
+    def _other_bauds(self) -> list[int]:
+        target = self.serial_options["baudrate"]
+        return [b for b in (19200, 9600, 38400, 115200) if b != target]
 
     def _reconfigure(self) -> None:
         """Re-apply the port settings by changing the baud rate away and back."""
-        self._serial.baudrate = self._other_baud()
-        self._serial.baudrate = self.serial_options["baudrate"]
+        import serial
+
+        for other in self._other_bauds():
+            try:
+                self._serial.baudrate = other
+                self._serial.baudrate = self.serial_options["baudrate"]
+                return
+            except serial.SerialException as exc:
+                error = exc
+        raise error
 
     def close(self) -> None:
         if self._serial is not None:
@@ -283,7 +297,7 @@ class SerialTransport(Transport):
 
     def set_timeout(self, seconds: float) -> None:
         super().set_timeout(seconds)
-        if self._serial is not None:
+        if self._serial is not None and getattr(self._serial, "timeout", None) != self.timeout:
             import serial
 
             try:

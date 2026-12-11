@@ -51,6 +51,7 @@ nav:
       - Power supplies and loads:
           - HP 6645A and 6655A: instruments/hp-664xa-665xa.md
           - HP 6632A, 6633A and 6634A: instruments/hp-6632a-6633a-6634a.md
+          - Toellner TOE 8951 and 8952: instruments/toellner-toe8951.md
           - Kunkin KP184: instruments/kunkin-kp184.md
           - Chroma 6404: instruments/chroma-6404.md
       - Meters:

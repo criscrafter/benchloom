@@ -1,0 +1,212 @@
+[plugin]
+id = "toellner"
+name = "Toellner"
+version = "0.1.0"
+description = "Toellner power supplies."
+manufacturer = "Toellner"
+
+# The TOE 8951 voltage versions: one driver, the setting steps per version (MODELS in
+# toe8951.py); the limits are read from the supply
+[[device]]
+driver = "toe8951:TOE8951"
+simulator = "toe8951:TOE8951Sim"
+transports = ["serial", "sim"]
+default_name = "psu"
+category = "psu"
+description = """{rating} single-output autoranging DC supply (400 W: full power over a wide voltage range) with SCPI over RS-232 (a null-modem cable; e.g. serial://COM6?baud=57600&rtscts=1 with RTS/CTS set in the supply's Remote menu): voltage and current setpoints in steps of {steps}, voltage and current limits, power limit (CP mode), overvoltage protection, measurements of voltage, current and power, CV/CC/CP mode and tripped protections, averaging, remote sense, slew rate, external analog control, stored settings, display brightness, front-panel lock, beep and self-test. Each change that moves the output waits until the output has got there (worked out from the readings). Values the supply would round or change without an error are refused with the values it takes. A supply set to the Toellner short commands (COMP) is switched to SCPI for the test and back afterwards. When a test ends the output is switched off unless `leave_output_on = true`, the display switched on and the front panel given back."""
+
+[[device.setting]]
+name = "leave_output_on"
+label = "Leave the output on after a test"
+type = "bool"
+default = false
+
+[[device.setting]]
+name = "remote_sense"
+label = "Remote sense leads connected"
+type = "bool"
+default = false
+help = "Regulate at the load through the sense leads on the rear terminal block. A reset switches remote sense off and the supply cannot tell whether the leads are there, so the driver sets it after each reset. Only with the leads connected: without them the supply reports a sense error and switches off."
+
+[[device.setting]]
+name = "averaging"
+label = "Average readings"
+type = "bool"
+default = false
+help = "Averaged readings are steadier but need about 1.3 s to follow a change (single samples: 40 ms). Set after each reset, which keeps whatever was set before."
+
+[[device.setting]]
+name = "wait_for_output"
+label = "Wait for the output after each change"
+type = "bool"
+default = true
+help = "After a change of voltage, current, power limit or output on/off, read the output until it has got to the setpoint (or the supply limits current or power). Turn off only if the test waits by itself."
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Reads the whole error queue after each setting; turn off only if it is too slow."
+
+[[device.model]]
+id = "toe8951_80"
+model = "TOE8951-80"
+name = "Toellner TOE 8951-80 power supply"
+rating = "80 V / 10 A"
+steps = "20 mV and 2 mA"
+tested = "partly: a TOE 8951-80 (firmware 1.21-1.20) over RS-232 at 57600 baud with RTS/CTS, with only a 34410A meter on the output; not under load (CC from a load, CP, thermal protection), remote sense with leads, external analog control, the Toellner short commands set from the front-panel menu, or the USB, LAN and GPIB options"
+
+# "Find devices": the type in *IDN?, e.g. TOELLNER,TOE8951-80,80133,1.21-1.20 on the bench
+[device.model.discovery]
+idn = '^TOELLNER,TOE8951-80,'
+
+[[device.model]]
+id = "toe8951_20"
+model = "TOE8951-20"
+name = "Toellner TOE 8951-20 power supply"
+rating = "20 V / 40 A"
+steps = "5 mV and 10 mA"
+tested = "partly: the driver tried on a TOE 8951-80, with the TOE 8951-20's setting steps from the manual; not tried on a TOE 8951-20"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8951-20,'
+
+[[device.model]]
+id = "toe8951_40"
+model = "TOE8951-40"
+name = "Toellner TOE 8951-40 power supply"
+rating = "40 V / 20 A"
+steps = "10 mV and 5 mA"
+tested = "partly: the driver tried on a TOE 8951-80, with the TOE 8951-40's setting steps from the manual; not tried on a TOE 8951-40"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8951-40,'
+
+[[device.model]]
+id = "toe8951_60"
+model = "TOE8951-60"
+name = "Toellner TOE 8951-60 power supply"
+rating = "60 V / 14 A"
+steps = "10 mV and 2 mA"
+tested = "partly: the driver tried on a TOE 8951-80, with the TOE 8951-60's setting steps from the manual; not tried on a TOE 8951-60"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8951-60,'
+
+[[device.model]]
+id = "toe8951_130"
+model = "TOE8951-130"
+name = "Toellner TOE 8951-130 power supply"
+rating = "130 V / 6 A"
+steps = "20 mV and 1 mA"
+tested = "partly: the driver tried on a TOE 8951-80, with the TOE 8951-130's setting steps from the manual; not tried on a TOE 8951-130"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8951-130,'
+
+# The TOE 8952 voltage versions (two outputs): the TOE 8951 driver with the output
+# selected first; the setting steps per version in MODELS_8952
+[[device]]
+driver = "toe8951:TOE8952"
+simulator = "toe8951:TOE8952Sim"
+transports = ["serial", "sim"]
+default_name = "psu"
+category = "psu"
+description = """{rating} dual-output autoranging DC supply (2x 200 W) with SCPI over RS-232 (a null-modem cable; e.g. serial://COM6?baud=57600&rtscts=1 with RTS/CTS set in the supply's Remote menu). Each command for one output takes the output (1 or 2) first: voltage and current setpoints in steps of {steps}, voltage and current limits, power limit (CP mode), overvoltage protection, measurements, CV/CC/CP mode, averaging, remote sense, slew rate and external analog control. One switch for both outputs, tracking (output 2 follows output 1's voltage), tripped protections, stored settings, display brightness, front-panel lock, beep and self-test. Each change that moves an output waits until it has got there. Values the supply would round or change without an error are refused with the values it takes. A supply set to the Toellner short commands (COMP) is switched to SCPI for the test and back afterwards. When a test ends the outputs are switched off unless `leave_output_on = true`, the display switched on and the front panel given back. Written from the manual and the TOE 8951's bench findings: not tried on a TOE 8952."""
+
+[[device.setting]]
+name = "leave_output_on"
+label = "Leave the outputs on after a test"
+type = "bool"
+default = false
+
+[[device.setting]]
+name = "remote_sense_1"
+label = "Remote sense leads connected on output 1"
+type = "bool"
+default = false
+help = "Regulate output 1 at the load through its sense leads. A reset switches remote sense off and the supply cannot tell whether the leads are there, so the driver sets it after each reset. Only with the leads connected: without them the supply reports a sense error and switches off."
+
+[[device.setting]]
+name = "remote_sense_2"
+label = "Remote sense leads connected on output 2"
+type = "bool"
+default = false
+help = "The same for output 2."
+
+[[device.setting]]
+name = "averaging"
+label = "Average readings"
+type = "bool"
+default = false
+help = "On both outputs. Averaged readings are steadier but need about 1.3 s to follow a change (single samples: 40 ms; both figures from a TOE 8951). Set after each reset, which keeps whatever was set before."
+
+[[device.setting]]
+name = "wait_for_output"
+label = "Wait for the outputs after each change"
+type = "bool"
+default = true
+help = "After a change of voltage, current, power limit or outputs on/off, read the output until it has got to the setpoint (or the supply limits current or power). Turn off only if the test waits by itself."
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Reads the whole error queue after each setting; turn off only if it is too slow."
+
+[[device.model]]
+id = "toe8952_80"
+model = "TOE8952-80"
+name = "Toellner TOE 8952-80 dual power supply"
+rating = "2x 80 V / 5 A"
+steps = "20 mV and 1 mA"
+tested = "no: written from the manual and tested against its simulator; the commands it shares with the TOE 8951 were tried on a TOE 8951-80, the output selection and tracking not"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8952-80,'
+
+[[device.model]]
+id = "toe8952_20"
+model = "TOE8952-20"
+name = "Toellner TOE 8952-20 dual power supply"
+rating = "2x 20 V / 20 A"
+steps = "5 mV and 5 mA"
+tested = "no: written from the manual and tested against its simulator; the commands it shares with the TOE 8951 were tried on a TOE 8951-80, the output selection and tracking not"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8952-20,'
+
+[[device.model]]
+id = "toe8952_40"
+model = "TOE8952-40"
+name = "Toellner TOE 8952-40 dual power supply"
+rating = "2x 40 V / 10 A"
+steps = "10 mV and 2 mA"
+tested = "no: written from the manual and tested against its simulator; the commands it shares with the TOE 8951 were tried on a TOE 8951-80, the output selection and tracking not"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8952-40,'
+
+[[device.model]]
+id = "toe8952_60"
+model = "TOE8952-60"
+name = "Toellner TOE 8952-60 dual power supply"
+rating = "2x 60 V / 7 A"
+steps = "10 mV and 1 mA"
+tested = "no: written from the manual and tested against its simulator; the commands it shares with the TOE 8951 were tried on a TOE 8951-80, the output selection and tracking not"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8952-60,'
+
+[[device.model]]
+id = "toe8952_130"
+model = "TOE8952-130"
+name = "Toellner TOE 8952-130 dual power supply"
+rating = "2x 130 V / 3 A"
+steps = "20 mV and 1 mA"
+tested = "no: written from the manual and tested against its simulator; the commands it shares with the TOE 8951 were tried on a TOE 8951-80, the output selection and tracking not"
+
+[device.model.discovery]
+idn = '^TOELLNER,TOE8952-130,'

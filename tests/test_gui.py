@@ -729,7 +729,13 @@ def test_device_picker_filters_by_kind(app):
     picker.set_kind("dmm")
     assert picker.sections["third_party"].isHidden()
     picker.set_kind("psu")  # official and third-party supplies alike
-    assert set(picker.visible_ids()) == {"hp.6655a", "hp.6645a", "hp.6634a", "hp.6633a", "hp.6632a", "demo.psu", "acme.ps3005"}
+    assert set(picker.visible_ids()) == {"hp.6655a", "hp.6645a", "hp.6634a", "hp.6633a", "hp.6632a",
+                                         "toellner.toe8951_20", "toellner.toe8951_40",
+                                         "toellner.toe8951_60", "toellner.toe8951_80",
+                                         "toellner.toe8951_130", "toellner.toe8952_20",
+                                         "toellner.toe8952_40", "toellner.toe8952_60",
+                                         "toellner.toe8952_80", "toellner.toe8952_130",
+                                         "demo.psu", "acme.ps3005"}
     assert not picker.sections["third_party"].isHidden()
     picker.search.setText("acme")  # search and kind together
     assert picker.visible_ids() == ["acme.ps3005"]
@@ -781,6 +787,9 @@ def test_device_dialog_describes_the_picked_type(app):
     assert info.kind_field.text() == "Multimeter" and info.manufacturer_field.text() == "HP"
     assert info.plugin_field.text() == "HP / Agilent / Keysight 0.6.0 (Built-in)"
     assert info.tested_field.toPlainText() == "Yes: a 3478A through an AR488"
+    dialog.set_device_type("toellner.toe8951_80")
+    assert info.plugin_field.text() == "Toellner 0.1.0 (Built-in)"
+    assert info.kind_field.text() == "Power supply" and info.manufacturer_field.text() == "Toellner"
     dialog.set_device_type("hp.34970a")  # the brand it was sold under, not the group
     assert info.manufacturer_field.text() == "Agilent"
     dialog.set_device_type("hp.3478a")
