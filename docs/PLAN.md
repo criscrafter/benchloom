@@ -69,7 +69,7 @@
    (generic) · Kunkin KP184 (Modbus/serial, RS-485) · HP 6645A and 6655A ·
    HP 6632A, 6633A and 6634A · HP 3478A
    (pre-SCPI) · HP 53131A · HP 5384A · HP 5334A/B · Agilent 34970A · Keysight
-   3458A · Keysight 34420A · Chroma 6404 · Hantek DSO 5102P (USB) · Feeltech
+   3458A · Keysight 34420A · Chroma 6404 · Hantek DSO 5102P (USB) · HP 54600A/01A/02A/02B · Feeltech
    FY6900 · Digitek DT-4000ZC (FS9721) · Fluke 8508A · Wavetek 1281 · Wavetek
    4950. GPIB through the xyphro UsbGpib adapter (USBTMC) without a vendor
    VISA. Tried on hardware: KP184, 6404, DT-4000ZC; partly: 6645A, 6655A,
@@ -98,8 +98,8 @@
   against real hardware.
 - The KP184 driver has been tried on a real load, up to 9.4 A and 250 W, and the
   6404 driver on a real source with a 10 W lamp; the 6645A, 6655A and 6634A
-  drivers through an AR488 with a KP184 load; the 3478A, the 34410A, the Keithley 199
-  and the 33120A through an AR488. The 6632A, 6633A, 3458A,
+  drivers through an AR488 with a KP184 load; the 3478A, the 34410A, the Keithley 199,
+  the 33120A, the 54601A, 54600A and 54602B through an AR488. The 6632A, 6633A, 3458A,
   34420A, 8508A, 1281 and 4950 drivers, and the 34970A's cards, are written from
   manuals and are each tested against a simulator written from the same
   sources, so a misread manual would not show up in the tests.

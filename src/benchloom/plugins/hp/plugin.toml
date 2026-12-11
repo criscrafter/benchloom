@@ -1,7 +1,7 @@
 [plugin]
 id = "hp"
 name = "HP / Agilent / Keysight"
-version = "0.5.0"
+version = "0.6.0"
 description = "Hewlett-Packard and Agilent instruments."
 manufacturer = "HP"
 
@@ -425,3 +425,117 @@ tested = "partly: the 8164A/B's driver (tried on an 8164A and 8164B) with the 81
 
 [device.model.discovery]
 idn = ',\s*(HP)?8166[AB],'
+
+# The 54600A, 54601A and 54602A: one driver, the channels and trigger sources per
+# model (MODELS in hp54600.py)
+[[device]]
+driver = "hp54600:HP54600"
+simulator = "hp54600:HP54600Sim"
+transports = ["prologix", "sim"]
+default_name = "scope"
+category = "scope"
+description = """{bandwidth} {channels} oscilloscope with an HP-IB interface module (54650A, or the 54655A Test Automation Module set to "Connect to: Computer"): channels on/off, range, offset, coupling, probe factor, bandwidth limit, invert, math; timebase, delay, reference, mode; edge and TV trigger with level, slope, coupling, filters, holdoff and mode; normal, average and peak acquisition; acquiring once (digitize) with a wait worked out from the timebase and averaging; waveforms of up to 4000 points; 14 automatic measurements, voltage at a time and time at a voltage; text on the screen and advisory-line messages, front-panel lock, self-test, the setup as a learn string; mask tests and sequence steps of a 54655A/56A. When a test ends the text is cleared, the front panel unlocked and the scope set running again unless `leave_stopped = true`."""
+
+[[device.setting]]
+name = "trigger_timeout"
+label = "Wait for a trigger (s)"
+type = "float"
+default = 10
+min = 0
+max = 3600
+help = "In normal, single or TV trigger mode, how long an acquisition may wait for a trigger before the driver stops it."
+
+[[device.setting]]
+name = "leave_stopped"
+label = "Leave the scope stopped after a test"
+type = "bool"
+default = false
+help = "Otherwise the scope runs again when a test ends, so the screen shows the live signal."
+
+[[device.setting]]
+name = "probe_ch1"
+label = "Channel 1 probe factor"
+type = "int"
+default = 1
+min = 1
+max = 100
+help = "1, 10 or 100: the attenuation of the probe on channel 1. The scope cannot tell which probe is fitted and a reset sets 1, so the driver sets this after each reset; ranges and readings are then at the probe tip."
+
+[[device.setting]]
+name = "probe_ch2"
+label = "Channel 2 probe factor"
+type = "int"
+default = 1
+min = 1
+max = 100
+help = "1, 10 or 100, as for channel 1."
+
+[[device.setting]]
+name = "probe_ch3"
+label = "Channel 3 probe factor"
+type = "int"
+default = 1
+min = 1
+max = 100
+help = "1, 10 or 100, as for channel 1 (54601A and 54602A only)."
+
+[[device.setting]]
+name = "probe_ch4"
+label = "Channel 4 probe factor"
+type = "int"
+default = 1
+min = 1
+max = 100
+help = "1, 10 or 100, as for channel 1 (54601A and 54602A only)."
+
+[[device.setting]]
+name = "check_errors"
+label = "Check for errors after each setting"
+type = "bool"
+default = true
+help = "Reads the error queue after each setting; turn off only if it is too slow."
+
+[[device.model]]
+id = "54601a"
+model = "54601A"
+name = "HP 54601A oscilloscope"
+bandwidth = "100 MHz"
+channels = "four-channel (channels 3 and 4 at 0.1 or 0.5 V/div)"
+tested = "partly: a 54601A (firmware 3.2) with a 54655A HP-IB Test Automation Module through an AR488, with a square wave on channel 1; RS-232 and the other interface modules not tried"
+
+# "Find devices": the model field of *IDN?, e.g. HEWLETT-PACKARD,54601A,0,3.2 on the bench
+[device.model.discovery]
+idn = ',54601A,'
+
+[[device.model]]
+id = "54600a"
+model = "54600A"
+name = "HP 54600A oscilloscope"
+bandwidth = "100 MHz"
+channels = "two-channel"
+tested = "partly: a 54600A (firmware 2.2) with a Test Automation Module through an AR488, with a square wave on channel 1; nothing on the external trigger input"
+
+[device.model.discovery]
+idn = ',54600A,'
+
+[[device.model]]
+id = "54602a"
+model = "54602A"
+name = "HP 54602A oscilloscope"
+bandwidth = "150 MHz"
+channels = "four-channel (channels 3 and 4 at 0.1 or 0.5 V/div)"
+tested = "partly: the driver tried on a 54601A and a 54600A, with the 54602A's TV trigger modes from the programmer's guide; not tried on a 54602A"
+
+[device.model.discovery]
+idn = ',54602A,'
+
+[[device.model]]
+id = "54602b"
+model = "54602B"
+name = "HP 54602B oscilloscope"
+bandwidth = "150 MHz"
+channels = "four-channel (channels 3 and 4 at 0.1 or 0.5 V/div)"
+tested = "partly: a 54602B (firmware A.01.35) with a Test Automation Module through an AR488, with a square wave on channel 1"
+
+[device.model.discovery]
+idn = ',54602B,'

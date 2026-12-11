@@ -4,6 +4,17 @@
 
 ### New
 
+- **HP 54600A / 54601A / 54602A / 54602B oscilloscopes** (`hp.54600a`,
+  `hp.54601a`, `hp.54602a`, `hp.54602b`) through their HP-IB interface module: channels, range, offset,
+  coupling, probe, bandwidth limit, invert, math; timebase, delay, reference and
+  mode; edge and TV trigger with level, filters and holdoff; normal, average and
+  peak acquisition; waveforms of up to 4000 points; 14 automatic measurements,
+  voltage at a time and time at a voltage; screen text and messages, front-panel lock,
+  self-test, setups; mask tests and sequence steps of a 54655A/56A Test
+  Automation Module. Values the scope would clamp without an error are checked
+  first, and a digitize is waited for as long as the timebase and averaging
+  need. Tried on a 54601A, a 54600A and a 54602B through an AR488, with a
+  square wave on channel 1.
 - **Agilent 34410A / 34411A multimeter** (`hp.34410a`): DC and AC volts and
   current, 2- and 4-wire resistance, frequency, period, capacitance, temperature
   (RTD and thermistor probes), continuity and diode test; range, NPLC or aperture,
