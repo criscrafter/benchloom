@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 – New instruments: 34410A, 54600 scopes, Toellner, 33120A and more
 
 ### New
 
